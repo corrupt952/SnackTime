@@ -28,7 +28,7 @@
     "@storybook/react-vite": "11.0.3",
     "@tailwindcss/postcss": "4.3.5",
     "@types/chrome": "0.3.10",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitejs/plugin-react": "6.3.1",
     "@wxt-dev/module-react": "1.2.2",
     "autoprefixer": "10.7.1",
