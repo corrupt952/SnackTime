@@ -10,20 +10,14 @@ Install this extension from the [Chrome Web Store](https://chromewebstore.google
 
 ### Prerequisites
 
-- [asdf](https://asdf-vm.com/) or a compatible tool that reads `.tool-versions`
+- [mise](https://mise.jdx.dev/) or a compatible tool that reads `mise.toml`
 
 ### Setup
 
-1. Install Node.js
+1. Install Node.js and pnpm
 
     ```bash
-    asdf install
-    ```
-
-1. Enable Corepack so the pinned pnpm is used
-
-    ```bash
-    corepack enable
+    mise install
     ```
 
 1. Install dependencies

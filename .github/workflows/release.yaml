@@ -1,25 +1,49 @@
 name: Release
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 on:
   workflow_dispatch: {}
   push:
     tags:
       - "v*"
 
-permissions:
-  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  plan:
+    name: Plan
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Check the tag is on main and passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]+$ ]] || { echo "the tag $TAG is not vYYYY.MM.N"; exit 1; }
+          status=$(gh api "repos/$REPOSITORY/compare/$COMMIT...main" --jq .status)
+          [[ "$status" == ahead || "$status" == identical ]] || { echo "$TAG is not on main ($status)"; exit 1; }
+          ci=$(gh api "repos/$REPOSITORY/commits/$COMMIT/check-runs?check_name=CI%20Result" --jq '[.check_runs[].conclusion] | first // "none"')
+          [[ "$ci" == success ]] || { echo "CI on $COMMIT is not green ($ci)"; exit 1; }
+
   build:
-    runs-on: ubuntu-latest
+    name: Build
+    needs: plan
+    if: ${{ !cancelled() && (needs.plan.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write
@@ -27,20 +51,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: corepack enable
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          node-version: 26
-          package-manager-cache: false
+          version: 2026.12.9
+          cache: false
       - name: Export current version
-        run: echo "SNACK_TIME_VERSION=v$(jq -r .version package.json)" >> $GITHUB_ENV
+        run: echo "SNACK_TIME_VERSION=v$(jq -r .version package.json)" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: >-
           cd .output/chrome-mv3 && \
             zip -r ../../snack_time.zip ./*
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
