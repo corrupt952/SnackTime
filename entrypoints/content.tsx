@@ -18,17 +18,12 @@ export default defineContentScript({
 
       const contentRoot = document.createElement("div");
       contentRoot.id = "snack-time-root";
-      contentRoot.style.display = "block";
       contentRoot.style.position = "fixed";
 
       switch (settings.timerPosition) {
         case "top-left":
           contentRoot.style.top = "10px";
           contentRoot.style.left = "10px";
-          break;
-        case "top-right":
-          contentRoot.style.top = "10px";
-          contentRoot.style.right = "10px";
           break;
         case "bottom-left":
           contentRoot.style.bottom = "10px";
@@ -60,8 +55,6 @@ export default defineContentScript({
       let isDragging = false;
       let offsetX = 0;
       let offsetY = 0;
-      let timerX = 0;
-      let timerY = 0;
       contentRoot.addEventListener("mousedown", (event) => {
         if (event.target === contentRoot || event.target === shadowContainer) {
           event.stopPropagation();
@@ -77,17 +70,11 @@ export default defineContentScript({
           if (isDragging) {
             event.stopPropagation();
             event.preventDefault();
-            timerX = event.clientX - offsetX;
-            timerY = event.clientY - offsetY;
-
-            contentRoot.style.top = "";
             contentRoot.style.bottom = "";
-            contentRoot.style.left = "";
             contentRoot.style.right = "";
             contentRoot.style.transform = "";
-
-            contentRoot.style.left = `${timerX}px`;
-            contentRoot.style.top = `${timerY}px`;
+            contentRoot.style.left = `${event.clientX - offsetX}px`;
+            contentRoot.style.top = `${event.clientY - offsetY}px`;
           }
         },
         { signal },

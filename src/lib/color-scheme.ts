@@ -86,7 +86,6 @@ export const applyColorSchemeClass = (element: HTMLElement, colorScheme: ColorSc
   Object.values(ColorScheme).forEach((scheme) => {
     element.classList.remove(scheme);
   });
-  element.classList.remove("dark", "light");
 
   const effective = getEffectiveColorScheme(colorScheme);
   element.classList.add(effective);

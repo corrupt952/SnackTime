@@ -19,8 +19,7 @@ export class History {
         return [];
       }
 
-      const histories = this.parseHistories(stored);
-      return this.normalizeHistories(histories);
+      return this.parseHistories(stored);
     } catch (error) {
       console.warn("Failed to load histories:", error);
       return [];
@@ -63,14 +62,6 @@ export class History {
       console.warn("Failed to parse histories:", error);
       return [];
     }
-  }
-
-  private static normalizeHistories(histories: History[]): History[] {
-    return histories.filter((history) => {
-      return (
-        history.duration instanceof Duration && history.createdAt instanceof Date && !isNaN(history.createdAt.getTime())
-      );
-    });
   }
 
   private static removeDuplicate(histories: History[], newHistory: History): History[] {
