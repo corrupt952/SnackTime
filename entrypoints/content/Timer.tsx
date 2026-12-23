@@ -143,7 +143,11 @@ const Timer = ({ initialTime, soundEnabled: initialSoundEnabled, alarmSound, vol
 
   const startTimer = useCallback(() => {
     if (!isRunning) {
-      if (totalSeconds === initialTime) {
+      if (totalSeconds === 0) {
+        alarmRef.current?.stop();
+        setTotalSeconds(initialTime);
+      }
+      if (totalSeconds === 0 || totalSeconds === initialTime) {
         startTimeRef.current = null;
       }
       setIsRunning(true);

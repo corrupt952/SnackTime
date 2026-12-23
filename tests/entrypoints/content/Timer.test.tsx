@@ -246,6 +246,24 @@ describe("Timer", () => {
       expect(display()).toBe("Time's up!");
     });
 
+    it("starts over from the full duration when played again", async () => {
+      await start({ initialTime: 2 });
+      await advance(5000);
+
+      await control("play").click();
+      expect(display()).toBe("00:02");
+      expect(source.stop).toHaveBeenCalledTimes(1);
+
+      await advance(1950);
+      expect(display()).toBe("00:01");
+      expect(hasControl("pause")).toBe(true);
+      expect(source.start).toHaveBeenCalledTimes(1);
+
+      await advance(50);
+      expect(display()).toBe("Time's up!");
+      expect(source.start).toHaveBeenCalledTimes(2);
+    });
+
     it("shows the message in the selected language", async () => {
       changeLanguage("ja");
       await start({ initialTime: 1 });
