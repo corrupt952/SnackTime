@@ -158,7 +158,13 @@ const Timer = ({ initialTime, soundEnabled: initialSoundEnabled, alarmSound, vol
     setIsRunning(false);
   }, []);
 
+  const toggleSound = useCallback(() => {
+    alarmRef.current?.stop();
+    setSoundEnabled((prev) => !prev);
+  }, []);
+
   const resetTimer = useCallback(() => {
+    alarmRef.current?.stop();
     setIsRunning(false);
     setTotalSeconds(initialTime);
     startTimeRef.current = null;
@@ -207,7 +213,7 @@ const Timer = ({ initialTime, soundEnabled: initialSoundEnabled, alarmSound, vol
         onStart={startTimer}
         onPause={pauseTimer}
         onReset={resetTimer}
-        onToggleSound={() => setSoundEnabled((prev) => !prev)}
+        onToggleSound={toggleSound}
         onToggleFullscreen={toggleFullscreen}
         onClose={closeTimer}
       />

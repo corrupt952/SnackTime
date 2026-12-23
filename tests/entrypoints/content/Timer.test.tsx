@@ -316,6 +316,17 @@ describe("Timer", () => {
       expect(source.start).not.toHaveBeenCalled();
     });
 
+    it.each(["volume-2", "rotate-cw"])("stops ringing when %s is clicked", async (icon) => {
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(source.stop).not.toHaveBeenCalled();
+
+      await control(icon).click();
+
+      expect(source.stop).toHaveBeenCalledTimes(1);
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
     it("plays when unmuted while running", async () => {
       await start({ initialTime: 2, soundEnabled: false });
       await advance(1000);
