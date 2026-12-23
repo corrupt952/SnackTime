@@ -75,9 +75,12 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
       innerHTML: "",
     },
     _listeners: {} as Record<string, Function[]>,
-    addEventListener(event: string, handler: Function) {
+    addEventListener(event: string, handler: Function, options?: AddEventListenerOptions) {
       if (!this._listeners[event]) this._listeners[event] = [];
       this._listeners[event].push(handler);
+      options?.signal?.addEventListener("abort", () => {
+        this._listeners[event] = this._listeners[event].filter((listener) => listener !== handler);
+      });
     },
     dispatchEvent(event: { type: string }) {
       const handlers = this._listeners[event.type] || [];
@@ -625,6 +628,17 @@ describe("content script", () => {
       timerElement.props.close();
 
       expect(mockContentRoot.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it("should unmount the timer and remove its document listeners when closed", async () => {
+      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
+      const listeners = () => Object.values((document as any)._listeners).flat();
+      expect(listeners()).toHaveLength(2);
+
+      renderedChildren()[1].props.close();
+
+      expect(listeners()).toHaveLength(0);
+      expect(render).toHaveBeenLastCalledWith(null, mockShadowContainer);
     });
   });
 });

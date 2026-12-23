@@ -62,6 +62,11 @@ class Alarm {
       this.currentSource = null;
     }
   }
+
+  dispose() {
+    this.stop();
+    this.audioContext.close();
+  }
 }
 
 interface TimerProps {
@@ -85,15 +90,14 @@ const Timer = ({ initialTime, soundEnabled: initialSoundEnabled, alarmSound, vol
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    alarmRef.current = new Alarm(alarmSound, volume);
+    const alarm = new Alarm(alarmSound, volume);
+    alarmRef.current = alarm;
     setIsRunning(true);
     return () => {
       if (timerRef.current) {
         window.clearInterval(timerRef.current);
       }
-      if (alarmRef.current) {
-        alarmRef.current.stop();
-      }
+      alarm.dispose();
     };
   }, [alarmSound, volume]);
 

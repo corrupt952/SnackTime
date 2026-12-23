@@ -12,6 +12,7 @@ const audioContext = {
   createBufferSource: vi.fn(),
   resume: vi.fn(),
   decodeAudioData: vi.fn(),
+  close: vi.fn(),
 };
 const fetchSound = vi.fn();
 const close = vi.fn();
@@ -405,6 +406,15 @@ describe("Timer", () => {
       await unmount();
 
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("closes the audio context", async () => {
+      await start();
+      expect(audioContext.close).not.toHaveBeenCalled();
+
+      await unmount();
+
+      expect(audioContext.close).toHaveBeenCalledTimes(1);
     });
 
     it("stops the alarm and the fullscreen listener", async () => {

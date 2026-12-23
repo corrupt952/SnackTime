@@ -61,6 +61,8 @@ export default defineContentScript({
       document.body.append(contentRoot);
 
       // Dragging
+      const documentListeners = new AbortController();
+      const { signal } = documentListeners;
       let isDragging = false;
       let offsetX = 0;
       let offsetY = 0;
@@ -75,31 +77,39 @@ export default defineContentScript({
           offsetY = event.offsetY;
         }
       });
-      document.addEventListener("mousemove", (event) => {
-        if (isDragging) {
-          event.stopPropagation();
-          event.preventDefault();
-          timerX = event.clientX - offsetX;
-          timerY = event.clientY - offsetY;
+      document.addEventListener(
+        "mousemove",
+        (event) => {
+          if (isDragging) {
+            event.stopPropagation();
+            event.preventDefault();
+            timerX = event.clientX - offsetX;
+            timerY = event.clientY - offsetY;
 
-          // Reset position styles to allow free dragging
-          contentRoot.style.top = "";
-          contentRoot.style.bottom = "";
-          contentRoot.style.left = "";
-          contentRoot.style.right = "";
-          contentRoot.style.transform = "";
+            // Reset position styles to allow free dragging
+            contentRoot.style.top = "";
+            contentRoot.style.bottom = "";
+            contentRoot.style.left = "";
+            contentRoot.style.right = "";
+            contentRoot.style.transform = "";
 
-          contentRoot.style.left = `${timerX}px`;
-          contentRoot.style.top = `${timerY}px`;
-        }
-      });
-      document.addEventListener("mouseup", (event) => {
-        if (isDragging) {
-          event.stopPropagation();
-          event.preventDefault();
-          isDragging = false;
-        }
-      });
+            contentRoot.style.left = `${timerX}px`;
+            contentRoot.style.top = `${timerY}px`;
+          }
+        },
+        { signal },
+      );
+      document.addEventListener(
+        "mouseup",
+        (event) => {
+          if (isDragging) {
+            event.stopPropagation();
+            event.preventDefault();
+            isDragging = false;
+          }
+        },
+        { signal },
+      );
 
       const shadowRoot = contentRoot.attachShadow({ mode: "closed" });
       const shadowContainer = document.createElement("div");
@@ -111,9 +121,9 @@ export default defineContentScript({
       shadowContainer.classList.add(effectiveScheme);
 
       const deleteRoot = () => {
-        if (contentRoot) {
-          contentRoot.remove();
-        }
+        documentListeners.abort();
+        render(null, shadowContainer);
+        contentRoot.remove();
       };
 
       render(
