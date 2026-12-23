@@ -243,6 +243,19 @@ describe("Timer", () => {
       expect(display()).toBe("00:09");
     });
 
+    it("forgets the time that passed before a pause", async () => {
+      await start();
+      await advance(3500);
+      await control("pause").click();
+      await control("rotate-cw").click();
+      await control("play").click();
+
+      await advance(999);
+      expect(display()).toBe("00:10");
+      await advance(1);
+      expect(display()).toBe("00:09");
+    });
+
     it("can run again after the time is up", async () => {
       await start({ initialTime: 2 });
       await advance(2000);
@@ -296,6 +309,22 @@ describe("Timer", () => {
       await advance(50);
       expect(display()).toBe("Time's up!");
       expect(source.start).toHaveBeenCalledTimes(2);
+    });
+
+    it("starts over from the full duration although it was paused before", async () => {
+      await start({ initialTime: 3 });
+      await advance(1500);
+      await control("pause").click();
+      await control("play").click();
+      await advance(1500);
+      expect(display()).toBe("Time's up!");
+
+      await control("play").click();
+
+      await advance(999);
+      expect(display()).toBe("00:03");
+      await advance(1);
+      expect(display()).toBe("00:02");
     });
 
     it("shows the message in the selected language", async () => {
