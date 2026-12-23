@@ -36,6 +36,7 @@ describe("Options", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     fakeDocument = installDom();
+    Object.assign(chrome, { runtime: { getManifest: () => ({ version_name: "2099.01.2" }) } });
   });
 
   afterEach(async () => {
@@ -66,6 +67,12 @@ describe("Options", () => {
     expect(container.find("#position-bottom-left").getAttribute("aria-pressed")).toBe("true");
     expect(presetValues()).toEqual([7, 14, 21, 28]);
     expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+  });
+
+  it("shows the version of the installed extension", async () => {
+    await open();
+
+    expect(container.find(".about__app .text").textContent).toBe("Version 2099.01.2");
   });
 
   it("does not overwrite the stored settings when they cannot be loaded", async () => {

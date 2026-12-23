@@ -234,7 +234,9 @@ const Options = () => {
               </div>
               <div>
                 <h3 className="about__name">{t("common.appName")}</h3>
-                <p className="text">{t("options.about.version")} 2025.06.4</p>
+                <p className="text">
+                  {t("options.about.version")} {chrome.runtime.getManifest().version_name}
+                </p>
               </div>
             </div>
 
