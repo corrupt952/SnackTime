@@ -15,6 +15,9 @@ export const test = base.extend<{
       headless: true,
       args: [`--disable-extensions-except=${pathToExtension}`, `--load-extension=${pathToExtension}`],
     });
+    await context.route(/^https:\/\/(example\.com|example\.org)\//, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title><h1>Example</h1>" }),
+    );
     await use(context);
     await context.close();
   },

@@ -63,7 +63,6 @@ if (!global.chrome) {
   getURL: mockGetURL,
 };
 
-
 type CleanupFn = () => void;
 type EffectFn = () => void | CleanupFn;
 

@@ -75,6 +75,31 @@ describe("Options", () => {
     expect(container.find(".about__app .text").textContent).toBe("Version 2099.01.2");
   });
 
+  it("links every section in the sidebar", async () => {
+    await open();
+
+    const links = container.findAll("nav a").map((link) => link.getAttribute("href"));
+    expect(links).toEqual(["#general", "#appearance", "#notification", "#about"]);
+    links.forEach((link) => expect(container.findAll(`section${link}`)).toHaveLength(1));
+  });
+
+  it("links the author, the source code, the support page and the feedback pages", async () => {
+    await open();
+
+    const links = container.findAll("#about a");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["K@zuki.", "https://zuki.dev"],
+      ["Source Code", "https://github.com/corrupt952/SnackTime"],
+      ["Support", "https://ko-fi.com/corrupt952"],
+      ["GitHub Issues", "https://github.com/corrupt952/SnackTime/issues"],
+      ["X (@corrupt952)", "https://x.com/corrupt952"],
+    ]);
+    links.forEach((link) => {
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+  });
+
   it("does not overwrite the stored settings when they cannot be loaded", async () => {
     stored = installStorage({ ...defaults, language: "ja" });
     mockedChrome.storage.sync.get.mockRejectedValue(new Error("Storage error"));
@@ -191,6 +216,39 @@ describe("Options", () => {
       await choose("#notification-type-alarm");
       expect(soundControls().every((control) => !control.disabled)).toBe(true);
       expect(container.findAll(".field--disabled")).toHaveLength(0);
+    });
+
+    it("previews the selected sound at the current volume", async () => {
+      const source = { buffer: null, connect: vi.fn(), start: vi.fn() };
+      const gainNode = { gain: { value: 1 }, connect: vi.fn() };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })),
+      );
+      Object.assign(chrome.runtime, { getURL: (path: string) => `chrome-extension://test/${path}` });
+      Object.assign(window, {
+        AudioContext: class {
+          createGain = () => gainNode;
+          createBufferSource = () => source;
+          decodeAudioData = async () => ({});
+          resume = async () => {};
+          close = async () => {};
+        },
+      });
+      await open({ alarmSound: "Piano", volume: 0.8 });
+
+      await container.button("Preview").click();
+      expect(fetch).toHaveBeenLastCalledWith("chrome-extension://test/sounds/Piano.wav");
+      expect(source.start).toHaveBeenCalledTimes(1);
+      expect(gainNode.gain.value).toBe(0.8);
+
+      await choose("#alarm-sound-SteelDrums");
+      await container.find(".volume input").input("30");
+      await container.button("Preview").click();
+      expect(fetch).toHaveBeenLastCalledWith("chrome-extension://test/sounds/SteelDrums.wav");
+      expect(source.start).toHaveBeenCalledTimes(2);
+      expect(gainNode.gain.value).toBe(0.3);
+      vi.unstubAllGlobals();
     });
 
     it("shows the volume while the slider moves and saves it once on release", async () => {
