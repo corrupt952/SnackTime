@@ -142,6 +142,34 @@ describe("timerService", () => {
       expect(window.close).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["45", 45],
+      ["1", 1],
+    ])("should start the timer entered in the prompt: %s", async (input, duration) => {
+      global.prompt = vi.fn().mockReturnValue(input);
+
+      await timerService.start(null);
+
+      expect(prompt).toHaveBeenCalledWith(expect.any(String), "300");
+      expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(1, { type: "timer-started", duration });
+    });
+
+    it.each(["0", "", "abc", null])("should not start a timer when the prompt returns %j", async (input) => {
+      global.prompt = vi.fn().mockReturnValue(input);
+
+      await timerService.start(null);
+
+      expect(chrome.tabs.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("should send the message before closing the popup", async () => {
+      await timerService.start(new Duration(300));
+
+      const [sent] = mockedChrome.tabs.sendMessage.mock.invocationCallOrder;
+      const [closed] = vi.mocked(window.close).mock.invocationCallOrder;
+      expect(sent).toBeLessThan(closed!);
+    });
+
     it("should handle chrome.tabs.sendMessage throwing an error", async () => {
       mockedChrome.tabs.sendMessage.mockRejectedValueOnce(new Error("Could not establish connection"));
       const duration = new Duration(300);
