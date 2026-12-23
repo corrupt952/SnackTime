@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Options from "../../../entrypoints/options/Options";
-import { FakeElement, installDom, mount } from "@/test/dom";
+import { FakeElement, installDom, mount, run } from "@/test/dom";
+import { mockedChrome } from "@/test/setup";
 import { installStorage } from "@/test/storage";
 
 let container: FakeElement;
@@ -20,7 +21,7 @@ const defaults = {
 };
 
 const open = async (settings: Record<string, unknown> = {}) => {
-  stored = installStorage({ settings: { ...defaults, ...settings } });
+  stored = installStorage({ ...defaults, ...settings });
   ({ container, unmount } = await mount(<Options />));
 };
 
@@ -34,7 +35,8 @@ const theme = (scheme: string) =>
 describe("Options", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    fakeDocument = installDom();  });
+    fakeDocument = installDom();
+  });
 
   afterEach(async () => {
     await unmount();
@@ -63,7 +65,45 @@ describe("Options", () => {
     expect(container.find("#apply-theme-to-settings").getAttribute("aria-checked")).toBe("true");
     expect(container.find("#position-bottom-left").getAttribute("aria-pressed")).toBe("true");
     expect(presetValues()).toEqual([7, 14, 21, 28]);
-    expect(stored.settings).toEqual(settings);
+    expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite the stored settings when they cannot be loaded", async () => {
+    stored = installStorage({ ...defaults, language: "ja" });
+    mockedChrome.storage.sync.get.mockRejectedValue(new Error("Storage error"));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    ({ container, unmount } = await mount(<Options />));
+
+    expect(presetValues()).toEqual([1, 3, 5, 10]);
+    expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+  });
+
+  it("saves in the same tick as the click, before the page can be closed", async () => {
+    await open();
+
+    container.find("#position-center").dispatch("click");
+
+    expect(stored).toEqual({ ...defaults, timerPosition: "center" });
+  });
+
+  it("keeps every change when several settings are changed in a row", async () => {
+    await open();
+
+    await run(() => {
+      container.find("#position-center").dispatch("click");
+      container.find("#apply-theme-to-settings").dispatch("click");
+      container.find("#alarm-sound-Vibraphone").dispatch("change");
+    });
+
+    expect(container.find("#position-center").getAttribute("aria-pressed")).toBe("true");
+    expect(container.find("#alarm-sound-Vibraphone").checked).toBe(true);
+    expect(stored).toEqual({
+      ...defaults,
+      timerPosition: "center",
+      applyThemeToSettings: true,
+      alarmSound: "Vibraphone",
+    });
   });
 
   it("switches the language at once and saves it", async () => {
@@ -74,7 +114,7 @@ describe("Options", () => {
 
     expect(container.find("#general h2").textContent).toBe("一般設定");
     expect(container.find(".presets .text").textContent).toBe("プリセット 1");
-    expect(stored.settings).toMatchObject({ language: "ja" });
+    expect(stored).toMatchObject({ language: "ja" });
   });
 
   it.each(["top-left", "top-right", "bottom-left", "bottom-right", "center"])(
@@ -88,7 +128,7 @@ describe("Options", () => {
         .findAll(".position__option")
         .filter((option) => option.getAttribute("aria-pressed") === "true");
       expect(pressed.map((option) => option.id)).toEqual([`position-${position}`]);
-      expect(stored.settings).toMatchObject({ timerPosition: position });
+      expect(stored).toMatchObject({ timerPosition: position });
     },
   );
 
@@ -101,7 +141,7 @@ describe("Options", () => {
       expect(fakeDocument.documentElement.className).toBe("rose");
       expect(container.findAll(".preview .rose")).toHaveLength(1);
       expect(container.findAll(".theme .selected-dot")).toHaveLength(1);
-      expect(stored.settings).toMatchObject({ colorScheme: "rose" });
+      expect(stored).toMatchObject({ colorScheme: "rose" });
     });
 
     it("shows one category at a time", async () => {
@@ -113,7 +153,7 @@ describe("Options", () => {
       expect(schemes()).toEqual(["nightsky", "deepsea", "twilight", "ink", "sepia", "eveningrain"]);
       expect(container.button("Seijaku").getAttribute("aria-pressed")).toBe("true");
       expect(container.button("Basic").getAttribute("aria-pressed")).toBe("false");
-      expect(stored.settings).toEqual(defaults);
+      expect(stored).toEqual(defaults);
     });
 
     it("shows the system theme with the colors of the OS", async () => {
@@ -139,7 +179,7 @@ describe("Options", () => {
       await choose("#notification-type-none");
       expect(soundControls().every((control) => control.disabled)).toBe(true);
       expect(container.findAll(".field--disabled")).toHaveLength(2);
-      expect(stored.settings).toMatchObject({ notificationType: "none", alarmSound: "Simple", volume: 0.5 });
+      expect(stored).toMatchObject({ notificationType: "none", alarmSound: "Simple", volume: 0.5 });
 
       await choose("#notification-type-alarm");
       expect(soundControls().every((control) => !control.disabled)).toBe(true);
@@ -151,10 +191,10 @@ describe("Options", () => {
 
       await container.find(".volume input").input("0");
       expect(container.find("output").textContent).toBe("0%");
-      expect(stored.settings).toMatchObject({ volume: 0 });
+      expect(stored).toMatchObject({ volume: 0 });
 
       await container.find(".volume input").input("100");
-      expect(stored.settings).toMatchObject({ volume: 1 });
+      expect(stored).toMatchObject({ volume: 1 });
     });
   });
 
@@ -172,7 +212,7 @@ describe("Options", () => {
       await presetInputs()[0]!.input(value);
 
       expect(presetValues()).toEqual([expected, 3, 5, 10]);
-      expect(stored.settings).toMatchObject({ presetTimers: minutes(expected, 3, 5, 10) });
+      expect(stored).toMatchObject({ presetTimers: minutes(expected, 3, 5, 10) });
     });
 
     it.each(["", "-1", "1000", "abc"])("puts the last value back for %j", async (value) => {
@@ -181,7 +221,7 @@ describe("Options", () => {
       await presetInputs()[0]!.input(value);
 
       expect(presetValues()).toEqual([20, 3, 5, 10]);
-      expect(stored.settings).toMatchObject({ presetTimers: minutes(20, 3, 5, 10) });
+      expect(stored).toMatchObject({ presetTimers: minutes(20, 3, 5, 10) });
     });
 
     it("puts the latest value back after a valid change", async () => {
@@ -211,7 +251,7 @@ describe("Options", () => {
       expect(presetValues()).toEqual(expected);
       expect(dots()).toHaveLength(1);
       expect(dots()[0]).toContain(name);
-      expect(stored.settings).toMatchObject({ presetTimers: minutes(...expected) });
+      expect(stored).toMatchObject({ presetTimers: minutes(...expected) });
     });
 
     it("returns to the defaults", async () => {
@@ -220,7 +260,7 @@ describe("Options", () => {
       await container.button("Reset to Defaults").click();
 
       expect(presetValues()).toEqual([1, 3, 5, 10]);
-      expect(stored.settings).toMatchObject({ presetTimers: minutes(1, 3, 5, 10) });
+      expect(stored).toMatchObject({ presetTimers: minutes(1, 3, 5, 10) });
     });
   });
 });

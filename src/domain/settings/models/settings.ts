@@ -22,8 +22,12 @@ export interface ExtensionSettings {
   presetTimers: PresetTimer[];
 }
 
+interface StoredSettings extends Partial<ExtensionSettings> {
+  settings?: Partial<ExtensionSettings> | null;
+}
+
 export class Settings {
-  private static readonly defaultSettings: ExtensionSettings = {
+  static readonly defaultSettings: ExtensionSettings = {
     language: "system",
     notificationType: NotificationType.Alarm,
     colorScheme: ColorScheme.Dark,
@@ -62,11 +66,12 @@ export class Settings {
 
   static async get(): Promise<ExtensionSettings> {
     try {
-      const stored = (await chrome.storage.sync.get(["settings"])).settings;
-      if (!stored) {
-        return this.defaultSettings;
-      }
-      return { ...this.defaultSettings, ...this.normalizeSettings(stored) };
+      // Versions up to 2026.04.2 saved every setting under the single key "settings".
+      const { settings: legacySettings, ...settings } = await chrome.storage.sync.get<StoredSettings>([
+        "settings",
+        ...(Object.keys(this.defaultSettings) as (keyof ExtensionSettings)[]),
+      ]);
+      return { ...this.defaultSettings, ...this.normalizeSettings({ ...legacySettings, ...settings }) };
     } catch (error) {
       console.warn("Failed to load settings:", error);
       return this.defaultSettings;
@@ -75,11 +80,7 @@ export class Settings {
 
   static async set(settings: Partial<ExtensionSettings>): Promise<void> {
     try {
-      const currentSettings = await this.get();
-      const normalizedSettings = this.normalizeSettings(settings);
-      await chrome.storage.sync.set({
-        settings: { ...currentSettings, ...normalizedSettings },
-      });
+      await chrome.storage.sync.set(this.normalizeSettings(settings));
     } catch (error) {
       console.warn("Failed to save settings:", error);
     }

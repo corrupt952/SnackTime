@@ -65,7 +65,6 @@ test.describe("Settings Sync - Preset Timers", () => {
     await optionsPage.open();
 
     await optionsPage.applyTemplate("Pomodoro");
-    await optionsPage.waitForUpdate();
 
     // Verify the Pomodoro preset values in Options (25, 5, 15, 30)
     await optionsPage.verifyPresetValue(1, 25);
@@ -121,6 +120,24 @@ test.describe("Settings Sync - Theme", () => {
 });
 
 test.describe("Settings Persistence", () => {
+  test("should keep a change made right before the page is closed", async ({ extensionId, context }) => {
+    const page = await context.newPage();
+    const optionsPage = new OptionsPage(page, extensionId);
+    await optionsPage.open();
+    await optionsPage.verifyPositionSelected("top-right");
+
+    await page.evaluate(() => {
+      const { document, window } = globalThis as any;
+      document.querySelector("#position-center").click();
+      window.close();
+    }).catch(() => {});
+    await expect.poll(() => page.isClosed()).toBe(true);
+
+    const reopenedPage = new OptionsPage(await context.newPage(), extensionId);
+    await reopenedPage.open();
+    await reopenedPage.verifyPositionSelected("center");
+  });
+
   test("should persist multiple settings after closing and reopening Options", async ({ extensionId, context }) => {
     // Open Options and change multiple settings
     const optionsPageHandle = await context.newPage();
@@ -137,7 +154,6 @@ test.describe("Settings Persistence", () => {
 
     // Apply Pomodoro preset template (before changing language so button text matches)
     await optionsPage.applyTemplate("Pomodoro");
-    await optionsPage.waitForUpdate();
     await optionsPage.verifyPresetValue(1, 25);
 
     // Change timer position

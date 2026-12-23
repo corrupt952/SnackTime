@@ -14,13 +14,7 @@ import {
 import { GithubIcon } from "@/components/icons/github";
 import { useEffect, useState } from "preact/hooks";
 import { NotificationType } from "@/types/enums/NotificationType";
-import {
-  Settings,
-  type AlarmSound,
-  type TimerPosition,
-  type PresetTimer,
-  type Language,
-} from "@/domain/settings/models/settings";
+import { Settings, type AlarmSound, type ExtensionSettings } from "@/domain/settings/models/settings";
 import { ColorScheme, applyColorSchemeClass } from "@/lib/color-scheme";
 import { changeLanguage, supportedLanguages, useTranslation } from "@/i18n/config";
 import "@/styles/options.css";
@@ -29,7 +23,6 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { RadioCard } from "@/components/ui/radio-card";
 import { VolumeControl } from "@/components/ui/volume-control";
-import { useSettingsSync } from "@/lib/hooks/use-settings-sync";
 import { useAudioPlayback } from "@/lib/hooks/use-audio-playback";
 import { TimerPositionSelector } from "./components/TimerPositionSelector";
 import { PresetTimerEditor } from "./components/PresetTimerEditor";
@@ -39,48 +32,35 @@ const alarmSounds: AlarmSound[] = ["Simple", "Piano", "Vibraphone", "SteelDrums"
 
 const Options = () => {
   const { t } = useTranslation();
-  const [language, setLanguage] = useState<Language>("system");
-  const [notificationType, setNotificationType] = useState<NotificationType>(NotificationType.Alarm);
-  const [colorScheme, setColorScheme] = useState<ColorScheme>(ColorScheme.System);
-  const [alarmSound, setAlarmSound] = useState<AlarmSound>("Simple");
-  const [volume, setVolume] = useState<number>(0.1);
-  const [applyThemeToSettings, setApplyThemeToSettings] = useState<boolean>(false);
-  const [timerPosition, setTimerPosition] = useState<TimerPosition>("top-right");
-  const [presetTimers, setPresetTimers] = useState<PresetTimer[]>([
-    { minutes: 1 },
-    { minutes: 3 },
-    { minutes: 5 },
-    { minutes: 10 },
-  ]);
+  const [settings, setSettings] = useState<ExtensionSettings>({
+    ...Settings.defaultSettings,
+    colorScheme: ColorScheme.System,
+  });
+  const {
+    language,
+    notificationType,
+    colorScheme,
+    alarmSound,
+    volume,
+    applyThemeToSettings,
+    timerPosition,
+    presetTimers,
+  } = settings;
 
   const { playSound } = useAudioPlayback(alarmSound, volume);
 
   useEffect(() => {
     Settings.get().then((settings) => {
-      setLanguage(settings.language);
-      setNotificationType(settings.notificationType);
-      setColorScheme(settings.colorScheme);
-      setAlarmSound(settings.alarmSound);
-      setVolume(settings.volume);
-      setApplyThemeToSettings(settings.applyThemeToSettings);
-      setTimerPosition(settings.timerPosition);
-      setPresetTimers(settings.presetTimers);
+      setSettings(settings);
       changeLanguage(settings.language);
     });
   }, []);
 
-  useSettingsSync("language", language);
-  useSettingsSync("notificationType", notificationType);
-  useSettingsSync("alarmSound", alarmSound);
-  useSettingsSync("colorScheme", colorScheme);
-  useSettingsSync("volume", volume);
-  useSettingsSync("applyThemeToSettings", applyThemeToSettings);
-  useSettingsSync("timerPosition", timerPosition);
-  useSettingsSync("presetTimers", presetTimers);
+  const show = (changes: Partial<ExtensionSettings>) => setSettings((current) => ({ ...current, ...changes }));
 
-  const handleLanguageChange = (newLanguage: Language) => {
-    setLanguage(newLanguage);
-    changeLanguage(newLanguage);
+  const change = (changes: Partial<ExtensionSettings>) => {
+    show(changes);
+    Settings.set(changes);
   };
 
   useEffect(() => {
@@ -140,7 +120,10 @@ const Options = () => {
                     description={code === "system" ? t("language.systemDescription") : nativeName}
                     icon={Globe}
                     isSelected={language === code}
-                    onSelect={() => handleLanguageChange(code)}
+                    onSelect={() => {
+                      change({ language: code });
+                      changeLanguage(code);
+                    }}
                   />
                 ))}
               </div>
@@ -149,19 +132,19 @@ const Options = () => {
             <div>
               <h3 className="field__title">{t("options.general.timerPosition.label")}</h3>
               <p className="field__description">{t("options.general.timerPosition.description")}</p>
-              <TimerPositionSelector value={timerPosition} onChange={setTimerPosition} />
+              <TimerPositionSelector value={timerPosition} onChange={(timerPosition) => change({ timerPosition })} />
             </div>
 
             <div>
               <h3 className="field__title">{t("options.general.presetTimers")}</h3>
-              <PresetTimerEditor presets={presetTimers} onChange={setPresetTimers} />
+              <PresetTimerEditor presets={presetTimers} onChange={(presetTimers) => change({ presetTimers })} />
             </div>
           </SettingsSection>
 
           <SettingsSection id="appearance" icon={Palette} title={t("options.appearance.title")}>
             <div>
               <h3 className="field__title">{t("options.appearance.colorScheme")}</h3>
-              <ThemeSelector value={colorScheme} onChange={setColorScheme} />
+              <ThemeSelector value={colorScheme} onChange={(colorScheme) => change({ colorScheme })} />
             </div>
 
             <div className="panel switch-row">
@@ -172,7 +155,7 @@ const Options = () => {
               <Switch
                 id="apply-theme-to-settings"
                 checked={applyThemeToSettings}
-                onCheckedChange={setApplyThemeToSettings}
+                onCheckedChange={(applyThemeToSettings) => change({ applyThemeToSettings })}
               />
             </div>
           </SettingsSection>
@@ -191,7 +174,7 @@ const Options = () => {
                     description={t(`notificationType.${value}Description`)}
                     icon={Bell}
                     isSelected={notificationType === value}
-                    onSelect={() => setNotificationType(value)}
+                    onSelect={() => change({ notificationType: value })}
                   />
                 ))}
               </div>
@@ -225,7 +208,7 @@ const Options = () => {
                     title={value}
                     icon={Volume2}
                     isSelected={alarmSound === value}
-                    onSelect={() => setAlarmSound(value)}
+                    onSelect={() => change({ alarmSound: value })}
                     disabled={isSilent}
                   />
                 ))}
@@ -236,7 +219,7 @@ const Options = () => {
               <h3 className="field__title">{t("options.notification.volume")}</h3>
               <VolumeControl
                 value={volume}
-                onValueChange={setVolume}
+                onValueChange={(volume) => change({ volume })}
                 label={t("options.notification.volume")}
                 disabled={isSilent}
               />
