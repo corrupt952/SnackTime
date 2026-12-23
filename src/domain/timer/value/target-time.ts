@@ -1,10 +1,5 @@
 export class TargetTime {
-  constructor(private readonly value: Date) {
-    if (value < new Date()) {
-      // 指定時刻が現在時刻より前の場合は、翌日の同時刻とする
-      this.value = new Date(value.getTime() + 24 * 60 * 60 * 1000);
-    }
-  }
+  private constructor(private readonly value: Date) {}
 
   static fromString(time: string): TargetTime {
     // HH:mm形式のみを許可する正規表現
@@ -16,19 +11,13 @@ export class TargetTime {
     const [hours, minutes] = time.split(":").map(Number);
     const now = new Date();
     const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes);
+    if (target <= now) {
+      target.setDate(target.getDate() + 1);
+    }
     return new TargetTime(target);
   }
 
   toDuration(): number {
-    const now = new Date();
-    return Math.ceil((this.value.getTime() - now.getTime()) / 1000);
-  }
-
-  toString(): string {
-    return this.value.toLocaleTimeString("ja-JP", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
+    return Math.ceil((this.value.getTime() - Date.now()) / 1000);
   }
 }

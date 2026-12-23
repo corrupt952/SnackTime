@@ -1,61 +1,54 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { TargetTime } from "./target-time";
 
-describe("TargetTime", () => {
-  describe("fromString", () => {
-    it("should create instance from valid time string", () => {
-      expect(() => TargetTime.fromString("13:30")).not.toThrow();
-      expect(() => TargetTime.fromString("00:00")).not.toThrow();
-      expect(() => TargetTime.fromString("23:59")).not.toThrow();
-    });
+const secondsUntil = (time: string, now: string) => {
+  vi.setSystemTime(new Date(now));
+  return TargetTime.fromString(time).toDuration();
+};
 
-    it("should throw error for invalid time format", () => {
-      expect(() => TargetTime.fromString("24:00")).toThrow();
-      expect(() => TargetTime.fromString("12:60")).toThrow();
-      expect(() => TargetTime.fromString("1:30")).toThrow();
-      expect(() => TargetTime.fromString("invalid")).toThrow();
-    });
+const hours = 3600;
+
+describe("TargetTime", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
   });
 
-  describe("toDuration", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+  it.each(["24:00", "12:60", "1:30", "12:3", "12:30:00", " 12:30", "-1:00", "", "invalid"])("rejects %j", (time) => {
+    expect(() => TargetTime.fromString(time)).toThrow("Invalid time format. Please use HH:mm format (24-hour).");
+  });
 
-    it("should calculate seconds from current time to target time", () => {
-      // Set current time to 10:00
-      vi.setSystemTime(new Date("2024-01-24T10:00:00"));
+  it("accepts every minute of the day", () => {
+    for (let minute = 1; minute < 24 * 60; minute++) {
+      const time = [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":");
+      expect(secondsUntil(time, "2024-01-24T00:00:00")).toBe(minute * 60);
+    }
+  });
 
-      const cases = [
-        { time: "10:30", expected: 1800 }, // 30 minutes later
-        { time: "11:00", expected: 3600 }, // 1 hour later
-        { time: "10:05", expected: 300 }, // 5 minutes later
-      ];
+  it.each([
+    ["10:01", "2024-01-24T10:00:00", 60],
+    ["10:01", "2024-01-24T10:00:59", 1],
+    ["10:01", "2024-01-24T10:00:58.001", 2],
+    ["14:59", "2024-01-24T15:00:00", 24 * hours - 60],
+    ["15:00", "2024-01-24T15:00:00", 24 * hours],
+    ["15:00", "2024-01-24T15:00:01", 24 * hours - 1],
+    ["00:00", "2024-01-24T23:59:59", 1],
+    ["00:15", "2024-12-31T23:45:00", 1800],
+  ])("waits until the next %s from %s", (time, now, expected) => {
+    expect(secondsUntil(time, now)).toBe(expected);
+  });
 
-      cases.forEach(({ time, expected }) => {
-        const target = TargetTime.fromString(time);
-        expect(target.toDuration()).toBe(expected);
-      });
-    });
+  it.each([
+    ["starts", "2026-03-07T20:00:00", 12],
+    ["ends", "2026-10-31T20:00:00", 14],
+    ["does not change", "2026-06-01T20:00:00", 13],
+  ])("ends at the entered time when daylight saving time %s overnight", (_, now, expected) => {
+    vi.stubEnv("TZ", "America/New_York");
 
-    it("should calculate as next day when target time is earlier than current time", () => {
-      // Set current time to 15:00
-      vi.setSystemTime(new Date("2024-01-24T15:00:00"));
-
-      const cases = [
-        { time: "14:00", expected: 82800 }, // 23 hours later
-        { time: "00:00", expected: 32400 }, // 9 hours later
-        { time: "14:59", expected: 86340 }, // 23 hours 59 minutes later
-      ];
-
-      cases.forEach(({ time, expected }) => {
-        const target = TargetTime.fromString(time);
-        expect(target.toDuration()).toBe(expected);
-      });
-    });
+    expect(secondsUntil("09:00", now)).toBe(expected * hours);
   });
 });
