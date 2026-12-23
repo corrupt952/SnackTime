@@ -11,7 +11,6 @@ const defaultSettings: ExtensionSettings = {
   colorScheme: ColorScheme.Dark,
   alarmSound: "Simple",
   volume: 0.5,
-  applyThemeToSettings: false,
   timerPosition: "top-right",
   presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
 };
@@ -22,7 +21,6 @@ const otherSettings: ExtensionSettings = {
   colorScheme: ColorScheme.Light,
   alarmSound: "Piano",
   volume: 0.8,
-  applyThemeToSettings: true,
   timerPosition: "bottom-left",
   presetTimers: [{ minutes: 25 }, { minutes: 5 }, { minutes: 15 }, { minutes: 30 }],
 };

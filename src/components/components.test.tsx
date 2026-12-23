@@ -4,7 +4,6 @@ import { GithubIcon } from "./icons/github";
 import { Button } from "./ui/button";
 import { RadioCard } from "./ui/radio-card";
 import { SettingsSection } from "./ui/settings-section";
-import { Switch } from "./ui/switch";
 import { VolumeControl } from "./ui/volume-control";
 import { installDom, mount } from "@/test/dom";
 
@@ -59,20 +58,6 @@ describe("Button", () => {
     await update(<Button onClick={onClick} disabled />);
     await container.find("button").click();
     expect(onClick).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("Switch", () => {
-  it.each([true, false])("asks for the opposite when checked is %s", async (checked) => {
-    const onCheckedChange = vi.fn();
-    const { container } = await mount(<Switch id="theme" checked={checked} onCheckedChange={onCheckedChange} />);
-    const button = container.find("#theme");
-
-    expect(button.getAttribute("role")).toBe("switch");
-    expect(button.getAttribute("aria-checked")).toBe(String(checked));
-
-    await button.click();
-    expect(onCheckedChange).toHaveBeenCalledExactlyOnceWith(!checked);
   });
 });
 

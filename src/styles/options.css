@@ -631,54 +631,6 @@
   pointer-events: none;
 }
 
-.switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.switch-row label {
-  font-size: 1rem;
-  line-height: 1.5rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.switch {
-  flex-shrink: 0;
-  width: 36px;
-  height: 20px;
-  padding: 2px;
-  border-radius: 999px;
-  background-color: hsl(var(--input));
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.switch::before {
-  content: "";
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background-color: hsl(var(--background));
-  box-shadow: var(--shadow-lg);
-  transition: translate 0.15s;
-}
-
-.switch[aria-checked="true"] {
-  background-color: hsl(var(--highlight));
-}
-
-.switch[aria-checked="true"]::before {
-  translate: 16px;
-}
-
-.switch:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: 2px;
-}
-
 .volume {
   display: flex;
   align-items: center;

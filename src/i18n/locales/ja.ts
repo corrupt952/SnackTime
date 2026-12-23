@@ -47,10 +47,6 @@ export const ja = {
       title: "外観",
       colorScheme: "カラースキーム",
       preview: "プレビュー",
-      applyToSettings: {
-        label: "このページに適用",
-        description: "設定ページにも選択したテーマを使用",
-      },
     },
     notification: {
       title: "通知",

@@ -17,7 +17,6 @@ export interface ExtensionSettings {
   notificationType: NotificationType;
   alarmSound: AlarmSound;
   volume: number;
-  applyThemeToSettings: boolean;
   timerPosition: TimerPosition;
   presetTimers: PresetTimer[];
 }
@@ -33,7 +32,6 @@ export class Settings {
     colorScheme: ColorScheme.Dark,
     alarmSound: "Simple",
     volume: 0.5,
-    applyThemeToSettings: false,
     timerPosition: "top-right",
     presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
   };

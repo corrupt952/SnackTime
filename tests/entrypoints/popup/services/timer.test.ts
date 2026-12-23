@@ -33,7 +33,6 @@ const defaultSettings = {
   notificationType: NotificationType.Alarm,
   alarmSound: "Simple" as const,
   volume: 0.1,
-  applyThemeToSettings: false,
   timerPosition: "top-right" as const,
   presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
 };

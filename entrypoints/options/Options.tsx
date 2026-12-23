@@ -19,7 +19,6 @@ import { ColorScheme, applyColorSchemeClass } from "@/lib/color-scheme";
 import { changeLanguage, supportedLanguages, useTranslation } from "@/i18n/config";
 import "@/styles/options.css";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { SettingsSection } from "@/components/ui/settings-section";
 import { RadioCard } from "@/components/ui/radio-card";
 import { VolumeControl } from "@/components/ui/volume-control";
@@ -36,16 +35,7 @@ const Options = () => {
     ...Settings.defaultSettings,
     colorScheme: ColorScheme.System,
   });
-  const {
-    language,
-    notificationType,
-    colorScheme,
-    alarmSound,
-    volume,
-    applyThemeToSettings,
-    timerPosition,
-    presetTimers,
-  } = settings;
+  const { language, notificationType, colorScheme, alarmSound, volume, timerPosition, presetTimers } = settings;
 
   const { playSound } = useAudioPlayback(alarmSound, volume);
 
@@ -145,18 +135,6 @@ const Options = () => {
             <div>
               <h3 className="field__title">{t("options.appearance.colorScheme")}</h3>
               <ThemeSelector value={colorScheme} onChange={(colorScheme) => change({ colorScheme })} />
-            </div>
-
-            <div className="panel switch-row">
-              <div>
-                <label htmlFor="apply-theme-to-settings">{t("options.appearance.applyToSettings.label")}</label>
-                <p className="note">{t("options.appearance.applyToSettings.description")}</p>
-              </div>
-              <Switch
-                id="apply-theme-to-settings"
-                checked={applyThemeToSettings}
-                onCheckedChange={(applyThemeToSettings) => change({ applyThemeToSettings })}
-              />
             </div>
           </SettingsSection>
 

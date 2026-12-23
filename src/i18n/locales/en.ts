@@ -48,10 +48,6 @@ export const en = {
       title: "Appearance",
       colorScheme: "Color Scheme",
       preview: "Preview",
-      applyToSettings: {
-        label: "Apply to this page",
-        description: "Use selected theme for the settings page",
-      },
     },
     notification: {
       title: "Notification",

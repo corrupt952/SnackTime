@@ -15,7 +15,6 @@ const defaults = {
   colorScheme: "dark",
   alarmSound: "Simple",
   volume: 0.5,
-  applyThemeToSettings: false,
   timerPosition: "top-right",
   presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
 };
@@ -51,7 +50,6 @@ describe("Options", () => {
       colorScheme: "mint",
       alarmSound: "Piano",
       volume: 0.8,
-      applyThemeToSettings: true,
       timerPosition: "bottom-left",
       presetTimers: minutes(7, 14, 21, 28),
     };
@@ -63,7 +61,6 @@ describe("Options", () => {
     expect(theme("mint").getAttribute("data-selected")).toBe("true");
     expect(container.find("#alarm-sound-Piano").checked).toBe(true);
     expect(container.find("output").textContent).toBe("80%");
-    expect(container.find("#apply-theme-to-settings").getAttribute("aria-checked")).toBe("true");
     expect(container.find("#position-bottom-left").getAttribute("aria-pressed")).toBe("true");
     expect(presetValues()).toEqual([7, 14, 21, 28]);
     expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
@@ -124,7 +121,7 @@ describe("Options", () => {
 
     await run(() => {
       container.find("#position-center").dispatch("click");
-      container.find("#apply-theme-to-settings").dispatch("click");
+      theme("rose").dispatch("click");
       container.find("#alarm-sound-Vibraphone").dispatch("change");
     });
 
@@ -133,7 +130,7 @@ describe("Options", () => {
     expect(stored).toEqual({
       ...defaults,
       timerPosition: "center",
-      applyThemeToSettings: true,
+      colorScheme: "rose",
       alarmSound: "Vibraphone",
     });
   });
