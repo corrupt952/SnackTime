@@ -16,16 +16,15 @@ export class OptionsPage extends BasePage {
   }
 
   get pageHeaderIcon(): Locator {
-    return this.page.locator("svg.lucide-coffee.h-9.w-9");
+    return this.page.locator("header svg.lucide-coffee");
   }
 
-  // Sound settings container (becomes pointer-events-none when notification is "None")
   get soundSettingsContainer(): Locator {
-    return this.page.locator('.space-y-4.transition-opacity').first();
+    return this.page.locator(".field", { has: this.page.locator("#alarm-sound-Simple") });
   }
 
   get volumeSettingsContainer(): Locator {
-    return this.page.locator('.space-y-4.transition-opacity').nth(1);
+    return this.page.locator(".field", { has: this.volumeControl });
   }
 
   // Navigation
@@ -70,7 +69,7 @@ export class OptionsPage extends BasePage {
   }
 
   async verifyCategoryTabActive(category: "Basic" | "Seijaku"): Promise<void> {
-    await expect(this.getCategoryTab(category)).toHaveClass(/bg-primary/);
+    await expect(this.getCategoryTab(category)).toHaveAttribute("aria-pressed", "true");
   }
 
   get applyThemeToggle(): Locator {
@@ -86,7 +85,7 @@ export class OptionsPage extends BasePage {
   }
 
   async verifyApplyThemeState(state: "checked" | "unchecked"): Promise<void> {
-    await expect(this.applyThemeToggle).toHaveAttribute("data-state", state);
+    await expect(this.applyThemeToggle).toBeChecked({ checked: state === "checked" });
   }
 
   get htmlElement(): Locator {
@@ -94,7 +93,7 @@ export class OptionsPage extends BasePage {
   }
 
   get previewContainer(): Locator {
-    return this.page.locator(".relative.rounded-lg.overflow-hidden");
+    return this.page.locator(".preview");
   }
 
   // Notification settings
@@ -136,15 +135,15 @@ export class OptionsPage extends BasePage {
   }
 
   get volumeControl(): Locator {
-    return this.page.locator('.rounded-lg.bg-muted\\/10').filter({ hasText: '%' });
+    return this.page.locator(".volume");
   }
 
   get volumeSlider(): Locator {
-    return this.volumeControl.locator('[role="slider"]');
+    return this.volumeControl.getByRole("slider");
   }
 
   get volumePercentage(): Locator {
-    return this.volumeControl.locator('.font-mono');
+    return this.volumeControl.locator("output");
   }
 
   async adjustVolume(steps: number, direction: "right" | "left"): Promise<void> {
@@ -164,8 +163,7 @@ export class OptionsPage extends BasePage {
   }
 
   async verifyPositionSelected(position: string): Promise<void> {
-    const selectedIndicator = this.getPositionButton(position).locator('.bg-primary');
-    await expect(selectedIndicator).toBeVisible();
+    await expect(this.getPositionButton(position)).toHaveAttribute("aria-pressed", "true");
   }
 
   // Preset timer settings
@@ -203,16 +201,15 @@ export class OptionsPage extends BasePage {
 
   getTemplateIndicator(templateName: string): Locator {
     const button = this.getTemplateButton(templateName);
-    return button.locator('.absolute.right-2.top-2.h-2.w-2.rounded-full.bg-primary');
+    return button.locator(".selected-dot");
   }
 
   get customCard(): Locator {
-    const presetsSection = this.page.locator('h3:text("Quick Templates")').locator('..');
-    return presetsSection.locator('div.relative.flex.rounded-lg').filter({ hasText: 'Custom' }).filter({ hasText: 'User defined' });
+    return this.page.locator(".choice", { hasText: "User defined" });
   }
 
   get customIndicator(): Locator {
-    return this.customCard.locator('.absolute.right-2.top-2.h-2.w-2.rounded-full.bg-primary');
+    return this.customCard.locator(".selected-dot");
   }
 
   // Language settings

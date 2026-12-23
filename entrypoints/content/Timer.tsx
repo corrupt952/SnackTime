@@ -1,7 +1,5 @@
-import { Card } from "@/components/ui/card";
 import type { AlarmSound } from "@/domain/settings/models/settings";
-import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import TimerControls from "./components/TimerControls";
 import TimerDisplay from "./components/TimerDisplay";
 
@@ -66,19 +64,15 @@ class Alarm {
   }
 }
 
-const Timer = ({
-  initialTime,
-  soundEnabled: initialSoundEnabled,
-  alarmSound,
-  volume,
-  close,
-}: {
+interface TimerProps {
   initialTime: number;
   soundEnabled: boolean;
   alarmSound: AlarmSound;
   volume: number;
   close: () => void;
-}) => {
+}
+
+const Timer = ({ initialTime, soundEnabled: initialSoundEnabled, alarmSound, volume, close }: TimerProps) => {
   const [totalSeconds, setTotalSeconds] = useState(initialTime);
   const [isRunning, setIsRunning] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -200,28 +194,20 @@ const Timer = ({
   }, []);
 
   return (
-    <Card
-      ref={cardRef}
-      className={cn(
-        "flex items-center relative overflow-hidden px-8 py-6 border-2 bg-background",
-        isFullscreen && "w-screen h-screen justify-center",
-      )}
-    >
-      <div className="flex flex-col items-center justify-center w-full space-y-4">
-        <TimerDisplay totalSeconds={totalSeconds} isFullscreen={isFullscreen} />
-        <TimerControls
-          isRunning={isRunning}
-          isFullscreen={isFullscreen}
-          soundEnabled={soundEnabled}
-          onStart={startTimer}
-          onPause={pauseTimer}
-          onReset={resetTimer}
-          onToggleSound={() => setSoundEnabled((prev) => !prev)}
-          onToggleFullscreen={toggleFullscreen}
-          onClose={closeTimer}
-        />
-      </div>
-    </Card>
+    <div ref={cardRef} className={isFullscreen ? "timer timer--fullscreen" : "timer"}>
+      <TimerDisplay totalSeconds={totalSeconds} />
+      <TimerControls
+        isRunning={isRunning}
+        isFullscreen={isFullscreen}
+        soundEnabled={soundEnabled}
+        onStart={startTimer}
+        onPause={pauseTimer}
+        onReset={resetTimer}
+        onToggleSound={() => setSoundEnabled((prev) => !prev)}
+        onToggleFullscreen={toggleFullscreen}
+        onClose={closeTimer}
+      />
+    </div>
   );
 };
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef } from "preact/hooks";
 import { Settings, type ExtensionSettings } from "@/domain/settings/models/settings";
 
 export function useSettingsSync<K extends keyof ExtensionSettings>(key: K, value: ExtensionSettings[K]): void {

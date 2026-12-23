@@ -63,7 +63,6 @@ if (!global.chrome) {
   getURL: mockGetURL,
 };
 
-// --- Mock React hooks ---
 
 type CleanupFn = () => void;
 type EffectFn = () => void | CleanupFn;
@@ -74,7 +73,7 @@ let refIndex: number;
 let effectIndex: number;
 let callbackIndex: number;
 
-vi.mock("react", () => ({
+vi.mock("preact/hooks", () => ({
   useRef: (initialValue: unknown) => {
     if (!refStore.has(refIndex)) {
       refStore.set(refIndex, { current: initialValue });

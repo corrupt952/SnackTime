@@ -9,7 +9,6 @@ const chromeVersion = pkg.version
 export default defineConfig({
   srcDir: "src",
   entrypointsDir: "../entrypoints",
-  modules: ["@wxt-dev/module-react"],
   manifest: {
     permissions: ["activeTab", "scripting", "storage"],
     default_locale: "en",

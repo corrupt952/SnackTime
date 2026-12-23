@@ -1,0 +1,143 @@
+@import "./base.css";
+
+.popup {
+  position: relative;
+  width: 344px;
+}
+
+.popup__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 12px;
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.popup__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.popup__title svg {
+  width: 32px;
+  height: 32px;
+}
+
+.popup__settings:hover {
+  background-color: transparent;
+  color: hsl(var(--primary-foreground) / 0.5);
+}
+
+.popup__end-time {
+  padding: 12px;
+  border-bottom-width: 1px;
+}
+
+.popup__end-time .button {
+  width: 100%;
+}
+
+.popup__columns {
+  display: flex;
+}
+
+.popup__column {
+  flex: 1;
+  background-color: hsl(var(--card));
+}
+
+.popup__column + .popup__column {
+  border-left-width: 1px;
+}
+
+.popup__heading {
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+}
+
+.popup__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.popup__list .button {
+  justify-content: flex-end;
+}
+
+.modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: hsl(var(--background) / 0.8);
+  backdrop-filter: blur(4px);
+}
+
+.modal__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 280px;
+  padding: 16px;
+  border-width: 1px;
+  border-radius: 12px;
+  background-color: hsl(var(--card));
+  box-shadow: var(--shadow-sm);
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.modal__header > svg {
+  width: 16px;
+  height: 16px;
+  color: hsl(var(--muted-foreground));
+}
+
+.modal__header .button {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+}
+
+.modal__description {
+  font-size: 14px;
+  line-height: 20px;
+  color: hsl(var(--muted-foreground));
+}
+
+.modal__input {
+  width: 100%;
+  height: 40px;
+  padding: 8px 12px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 6px;
+  background-color: hsl(var(--background));
+  font-size: 14px;
+}
+
+.modal__input:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

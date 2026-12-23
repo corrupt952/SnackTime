@@ -1,6 +1,5 @@
-/// <reference types="vitest" />
-import { defineConfig } from "vite";
-import path from "path";
+import { resolve } from "node:path";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
@@ -8,9 +7,12 @@ export default defineConfig({
     setupFiles: ["src/test/setup.ts"],
     exclude: ["e2e/**", "node_modules/**"],
   },
+  oxc: {
+    jsx: { runtime: "automatic", importSource: "preact" },
+  },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": resolve(import.meta.dirname, "./src"),
     },
   },
 });

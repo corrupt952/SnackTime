@@ -26,15 +26,15 @@ export class PopupPage extends BasePage {
   }
 
   get headerTitle(): Locator {
-    return this.page.locator(".bg-primary .text-lg.font-semibold");
+    return this.page.locator(".popup__title");
   }
 
   get headerCoffeeIcon(): Locator {
-    return this.page.locator(".bg-primary svg.lucide-coffee");
+    return this.headerTitle.locator("svg.lucide-coffee");
   }
 
   get container(): Locator {
-    return this.page.locator(".w-\\[344px\\]");
+    return this.page.locator(".popup");
   }
 
   get htmlElement(): Locator {
@@ -42,31 +42,19 @@ export class PopupPage extends BasePage {
   }
 
   get presetsHeading(): Locator {
-    return this.page.locator('.text-center.py-2.font-medium').first();
+    return this.page.locator(".popup__heading").first();
   }
 
   get recentHeading(): Locator {
-    return this.page.locator('.text-center.py-2.font-medium').nth(1);
+    return this.page.locator(".popup__heading").nth(1);
   }
 
   get endTimeButtonLocator(): Locator {
-    return this.page.locator('.p-3.border-b button');
+    return this.page.locator(".popup__end-time button");
   }
 
   getPresetButtonByLabel(label: string): Locator {
     return this.page.locator(`button:has-text("${label}")`).first();
-  }
-
-  async getAllPresetLabels(): Promise<string[]> {
-    const buttons = this.page.locator('.space-y-1 button.justify-end').first().locator('..');
-    const allButtons = buttons.locator('button.justify-end');
-    const count = await allButtons.count();
-    const labels: string[] = [];
-    for (let i = 0; i < count; i++) {
-      const text = await allButtons.nth(i).textContent();
-      if (text) labels.push(text.trim());
-    }
-    return labels;
   }
 
   getPresetButton(minutes: "5" | "10" | "15" | "25"): Locator {
@@ -96,7 +84,7 @@ export class PopupPage extends BasePage {
   }
 
   get modal(): Locator {
-    return this.page.locator(".absolute.inset-0").first();
+    return this.page.locator(".modal");
   }
 
   get timeInput(): Locator {
@@ -140,12 +128,8 @@ export class PopupPage extends BasePage {
   }
 
   // History section
-  get recentSection(): Locator {
-    return this.page.locator('text="Recent"').locator('..');
-  }
-
   getHistoryItems(): Locator {
-    return this.recentSection.locator('.space-y-1').locator('button');
+    return this.page.locator(".popup__list").nth(1).locator("button");
   }
 
   async getHistoryCount(): Promise<number> {
@@ -162,19 +146,11 @@ export class PopupPage extends BasePage {
   }
 
   async verifyHistoryEmpty(): Promise<void> {
-    const count = await this.getHistoryCount();
-    expect(count).toBe(0);
+    await expect(this.getPresetButton("5")).toBeVisible();
+    await expect(this.getHistoryItems()).toHaveCount(0);
   }
 
   async verifyHistoryCount(expectedCount: number): Promise<void> {
-    const count = await this.getHistoryCount();
-    expect(count).toBe(expectedCount);
-  }
-
-  async waitForHistoryUpdate(expectedCount: number): Promise<void> {
-    await expect(async () => {
-      const count = await this.getHistoryCount();
-      expect(count).toBe(expectedCount);
-    }).toPass({ timeout: 5000 });
+    await expect(this.getHistoryItems()).toHaveCount(expectedCount);
   }
 }

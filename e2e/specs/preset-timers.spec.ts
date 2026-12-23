@@ -142,14 +142,12 @@ test.describe("Options Page - Preset Timers", () => {
     await presetInput.fill("-5");
     await presetInput.blur();
     // Value should remain as previous valid value
-    const value = await presetInput.inputValue();
-    expect(parseInt(value)).toBeGreaterThan(0);
+    await expect(presetInput).toHaveValue("1");
 
     // Test very large values (max 999)
     await presetInput.fill("1000");
     await presetInput.blur();
-    const largeValue = await presetInput.inputValue();
-    expect(parseInt(largeValue)).toBeLessThanOrEqual(999);
+    await expect(presetInput).toHaveValue("1");
 
     // Test valid values
     await presetInput.fill("30");
@@ -165,9 +163,6 @@ test.describe("Options Page - Preset Timers", () => {
     for (let i = 0; i < 4; i++) {
       await optionsPage.setPresetValue(i + 1, newValues[i]);
     }
-
-    // Wait a bit for settings to save
-    await optionsPage.waitForUpdate(1000);
 
     // Open popup in new page
     const popupPageHandle = await context.newPage();
@@ -212,9 +207,6 @@ test.describe("Options Page - Preset Timers", () => {
       await optionsPage.setPresetValue(i + 1, customValues[i]);
     }
 
-    // Wait for update
-    await optionsPage.waitForUpdate();
-
     // Check Custom card has selected indicator
     await expect(optionsPage.customIndicator).toBeVisible();
 
@@ -234,9 +226,6 @@ test.describe("Options Page - Preset Timers", () => {
 
     // Click Pomodoro template
     await optionsPage.applyTemplate("Pomodoro");
-    
-    // Wait for update
-    await optionsPage.waitForUpdate();
 
     // Pomodoro should now have the indicator
     await expect(optionsPage.getTemplateIndicator("Pomodoro")).toBeVisible();
@@ -244,7 +233,6 @@ test.describe("Options Page - Preset Timers", () => {
     // Breaks should not have the indicator anymore
     await expect(optionsPage.getTemplateIndicator("Breaks")).not.toBeVisible();
 
-    // Verify Custom card is not selectable (cursor-not-allowed)
-    await expect(optionsPage.customCard).toHaveClass(/cursor-not-allowed/);
+    await expect(optionsPage.customCard).toHaveCSS("cursor", "not-allowed");
   });
 });

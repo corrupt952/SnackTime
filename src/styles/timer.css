@@ -1,0 +1,65 @@
+@import "./base.css";
+
+.timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  overflow: hidden;
+  padding: 24px 32px;
+  border-width: 2px;
+  border-radius: 12px;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-sm);
+}
+
+.timer__display {
+  font-family: var(--font-mono);
+  font-size: 60px;
+  line-height: 1;
+  font-weight: 700;
+  text-align: center;
+}
+
+.timer__controls {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+
+.timer__controls .button {
+  border-radius: 50%;
+}
+
+.timer__toggle--running {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.timer__toggle--running:hover {
+  background-color: hsl(var(--accent) / 0.9);
+}
+
+.timer__controls .button--danger:not(:hover) {
+  color: hsl(var(--destructive));
+}
+
+.timer--fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+
+.timer--fullscreen .timer__display {
+  font-size: 192px;
+  line-height: 1.5;
+}
+
+.timer--fullscreen .timer__controls {
+  margin-top: 48px;
+}
+
+.timer--fullscreen .button {
+  scale: 1.5;
+}

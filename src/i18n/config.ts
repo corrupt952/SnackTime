@@ -1,64 +1,58 @@
-import i18n from "i18next";
-import { initReactI18next } from "react-i18next";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { en, ja } from "./locales";
 import type { Language } from "@/domain/settings/models/settings";
 
-export const defaultNS = "translation";
+type ResolvedLanguage = Exclude<Language, "system">;
 
-export const resources = {
-  en: { translation: en },
-  ja: { translation: ja },
-} as const;
+type Leaves<T> = {
+  [K in keyof T & string]: T[K] extends string ? K : `${K}.${Leaves<T[K]>}`;
+}[keyof T & string];
 
-export const supportedLanguages: { code: Language; name: string; nativeName: string }[] = [
-  { code: "system", name: "System", nativeName: "System" },
-  { code: "en", name: "English", nativeName: "English" },
-  { code: "ja", name: "Japanese", nativeName: "日本語" },
+type Dictionary<T> = { [K in keyof T]: T[K] extends string ? string : Dictionary<T[K]> };
+
+export type TranslationKey = Leaves<typeof en>;
+
+const dictionaries: Record<ResolvedLanguage, Dictionary<typeof en>> = { en, ja };
+
+export const supportedLanguages: { code: Language; nativeName: string }[] = [
+  { code: "system", nativeName: "System" },
+  { code: "en", nativeName: "English" },
+  { code: "ja", nativeName: "日本語" },
 ];
 
-// Get browser/system language
-const getSystemLanguage = (): string => {
-  // Try chrome.i18n first (available in extension context)
-  if (typeof chrome !== "undefined" && chrome.i18n?.getUILanguage) {
-    const lang = chrome.i18n.getUILanguage();
-    return lang.startsWith("ja") ? "ja" : "en";
-  }
-
-  // Fallback to navigator.language
-  if (typeof navigator !== "undefined") {
-    const lang = navigator.language;
-    return lang.startsWith("ja") ? "ja" : "en";
-  }
-
-  return "en";
+const getSystemLanguage = (): ResolvedLanguage => {
+  const language =
+    typeof chrome !== "undefined" && chrome.i18n?.getUILanguage ? chrome.i18n.getUILanguage() : navigator.language;
+  return language?.startsWith("ja") ? "ja" : "en";
 };
 
-// Resolve language setting to actual language code
-export const resolveLanguage = (setting: Language): string => {
-  if (setting === "system") {
-    return getSystemLanguage();
-  }
-  return setting;
-};
+export const resolveLanguage = (setting: Language): ResolvedLanguage =>
+  setting === "system" ? getSystemLanguage() : setting;
 
-// Change language dynamically
+let currentLanguage = getSystemLanguage();
+const listeners = new Set<(language: ResolvedLanguage) => void>();
+
 export const changeLanguage = (language: Language): void => {
-  const resolvedLang = resolveLanguage(language);
-  i18n.changeLanguage(resolvedLang);
+  currentLanguage = resolveLanguage(language);
+  listeners.forEach((listener) => listener(currentLanguage));
 };
 
-// Initialize with system language, will be updated when settings are loaded
-i18n.use(initReactI18next).init({
-  resources,
-  lng: getSystemLanguage(),
-  fallbackLng: "en",
-  defaultNS,
-  interpolation: {
-    escapeValue: false, // React already escapes values
-  },
-  react: {
-    useSuspense: false, // Disable suspense for Chrome extension compatibility
-  },
-});
+export const t = (key: TranslationKey, params: Record<string, string | number> = {}): string => {
+  const text = key
+    .split(".")
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], dictionaries[currentLanguage]) as string;
+  return text.replace(/\{\{(\w+)\}\}/g, (placeholder, name) => String(params[name] ?? placeholder));
+};
 
-export default i18n;
+export const useTranslation = () => {
+  const [, setLanguage] = useState(currentLanguage);
+
+  useLayoutEffect(() => {
+    listeners.add(setLanguage);
+    return () => {
+      listeners.delete(setLanguage);
+    };
+  }, []);
+
+  return { t };
+};

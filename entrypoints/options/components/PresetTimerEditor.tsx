@@ -1,14 +1,12 @@
 import type { PresetTimer } from "@/domain/settings/models/settings";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Settings } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Settings } from "@/components/icons";
+import { useTranslation } from "@/i18n/config";
 import {
   quickTemplateData,
   getSelectedTemplateId,
   updatePresetAtIndex,
   DEFAULT_PRESETS,
-  type QuickTemplate,
 } from "./PresetTimerEditor.logic";
 
 interface PresetTimerEditorProps {
@@ -18,97 +16,72 @@ interface PresetTimerEditorProps {
 
 export function PresetTimerEditor({ presets, onChange }: PresetTimerEditorProps) {
   const { t } = useTranslation();
-  const handleMinutesChange = (index: number, value: string) => {
-    const newPresets = updatePresetAtIndex(presets, index, value);
-    if (newPresets) onChange(newPresets);
-  };
-
-  const applyTemplate = (template: QuickTemplate) => {
-    onChange(template.presets);
-  };
-
-  const resetToDefaults = () => {
-    onChange(DEFAULT_PRESETS);
-  };
-
   const selectedTemplateId = getSelectedTemplateId(presets);
 
+  const handleMinutesInput = (index: number, minutes: number, input: HTMLInputElement) => {
+    const newPresets = updatePresetAtIndex(presets, index, input.value);
+    if (newPresets) {
+      onChange(newPresets);
+    } else {
+      input.value = String(minutes);
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Quick Templates */}
+    <div className="preset-editor">
       <div>
-        <h3 className="text-base font-semibold mb-2">{t("presetEditor.quickTemplates.title")}</h3>
-        <p className="text-sm text-muted-foreground mb-4">{t("presetEditor.quickTemplates.description")}</p>
-        <div className="grid grid-cols-3 gap-3">
-          {quickTemplateData.map((template) => {
-            const isSelected = selectedTemplateId === template.id;
-            return (
-              <button
-                key={template.id}
-                onClick={() => applyTemplate(template)}
-                className="relative flex cursor-pointer rounded-lg border bg-background p-4 transition-all duration-200 hover:bg-accent/50 hover:shadow-md"
-              >
-                <div className="flex w-full items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <template.icon className="h-4 w-4" />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <p className="font-medium">{t(`templates.${template.id}.name`)}</p>
-                    <p className="text-xs text-muted-foreground">{t(`templates.${template.id}.description`)}</p>
-                  </div>
-                </div>
-                {isSelected && <div className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />}
-              </button>
-            );
-          })}
-          {/* Custom template card */}
-          <div className="relative flex rounded-lg border bg-background p-4 transition-all duration-200 opacity-75 cursor-not-allowed">
-            <div className="flex w-full items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                <Settings className="h-4 w-4" />
+        <h3 className="field__title">{t("presetEditor.quickTemplates.title")}</h3>
+        <p className="field__description">{t("presetEditor.quickTemplates.description")}</p>
+        <div className="choices choices--always-3">
+          {quickTemplateData.map((template) => (
+            <button key={template.id} type="button" onClick={() => onChange(template.presets)} className="choice">
+              <span className="choice__icon">
+                <template.icon />
+              </span>
+              <div>
+                <p className="choice__title">{t(`templates.${template.id}.name`)}</p>
+                <p className="note">{t(`templates.${template.id}.description`)}</p>
               </div>
-              <div className="flex-1 text-left">
-                <p className="font-medium text-muted-foreground">{t("presetEditor.custom")}</p>
-                <p className="text-xs text-muted-foreground">{t("presetEditor.userDefined")}</p>
-              </div>
+              {selectedTemplateId === template.id && <span className="selected-dot" />}
+            </button>
+          ))}
+          <div className="choice choice--static">
+            <span className="choice__icon">
+              <Settings />
+            </span>
+            <div>
+              <p className="choice__title">{t("presetEditor.custom")}</p>
+              <p className="note">{t("presetEditor.userDefined")}</p>
             </div>
-            {selectedTemplateId === "custom" && (
-              <div className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary" />
-            )}
+            {selectedTemplateId === "custom" && <span className="selected-dot" />}
           </div>
         </div>
       </div>
 
-      {/* Custom Presets */}
       <div>
-        <h3 className="text-base font-semibold mb-2">{t("presetEditor.customPresets.title")}</h3>
-        <p className="text-sm text-muted-foreground mb-4">{t("presetEditor.customPresets.description")}</p>
-        <div className="grid grid-cols-4 gap-4">
+        <h3 className="field__title">{t("presetEditor.customPresets.title")}</h3>
+        <p className="field__description">{t("presetEditor.customPresets.description")}</p>
+        <div className="presets">
           {presets.map((preset, index) => (
-            <div key={index} className="text-center">
-              <div className="text-sm text-muted-foreground mb-2">
-                {t("presetEditor.preset", { number: index + 1 })}
-              </div>
-              <Input
+            <label key={index}>
+              <span className="text">{t("presetEditor.preset", { number: index + 1 })}</span>
+              <input
                 type="number"
                 value={preset.minutes}
-                onChange={(e) => handleMinutesChange(index, e.target.value)}
+                onInput={(event) => handleMinutesInput(index, preset.minutes, event.currentTarget)}
                 min="0"
                 max="999"
-                className="w-full px-3 py-2 text-center text-lg font-mono"
+                className="presets__input"
               />
-              <div className="text-xs text-muted-foreground mt-1">{t("presetEditor.minutes")}</div>
-            </div>
+              <span className="note">{t("presetEditor.minutes")}</span>
+            </label>
           ))}
         </div>
       </div>
 
-      {/* Reset Button */}
-      <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={resetToDefaults}>
-          {t("presetEditor.resetToDefaults")}
-        </Button>
-      </div>
+      <Button variant="outline" size="small" onClick={() => onChange(DEFAULT_PRESETS)}>
+        {t("presetEditor.resetToDefaults")}
+      </Button>
     </div>
   );
 }

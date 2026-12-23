@@ -119,7 +119,7 @@ export const en = {
       title: "Custom Presets",
       description: "Set your own timer values for each preset button",
     },
-    preset: "Preset {{number,number}}",
+    preset: "Preset {{number}}",
     minutes: "minutes",
     resetToDefaults: "Reset to Defaults",
     custom: "Custom",

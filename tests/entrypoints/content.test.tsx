@@ -111,26 +111,24 @@ vi.mock("@/i18n/config", () => ({
   changeLanguage: vi.fn(),
 }));
 
-vi.mock("@/i18n", () => ({}));
-
-vi.mock("@/styles/globals.css?inline", () => ({
+vi.mock("@/styles/timer.css?inline", () => ({
   default: ".mock-styles { color: red; }",
 }));
 
-vi.mock("react-dom/client", () => ({
-  createRoot: vi.fn().mockReturnValue({
-    render: vi.fn(),
-  }),
+vi.mock("preact", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("preact")>()),
+  render: vi.fn(),
 }));
 
-vi.mock("./content/Timer", () => ({
+vi.mock("../../entrypoints/content/Timer", () => ({
   default: () => null,
 }));
 
+import { readFileSync } from "node:fs";
 import { Settings } from "@/domain/settings/models/settings";
 import { changeLanguage } from "@/i18n/config";
 import { getEffectiveColorScheme } from "@/lib/color-scheme";
-import { createRoot } from "react-dom/client";
+import { render } from "preact";
 
 // Import triggers defineContentScript and captures main
 import "../../entrypoints/content";
@@ -155,6 +153,8 @@ describe("content script", () => {
   let mockSendResponse: Mock;
   let addListenerMock: Mock;
   let createElementCalls: any[];
+
+  const renderedChildren = () => (render as Mock).mock.calls[0][0].props.children;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -204,7 +204,6 @@ describe("content script", () => {
     // Default mock return values
     (Settings.get as Mock).mockResolvedValue({ ...defaultSettings });
     (getEffectiveColorScheme as Mock).mockReturnValue("dark");
-    (createRoot as Mock).mockReturnValue({ render: vi.fn() });
 
     mockSendResponse = vi.fn();
 
@@ -380,30 +379,19 @@ describe("content script", () => {
     });
   });
 
-  describe("CSS variable overrides", () => {
-    it("should inject inline CSS with --spacing, --text-sm, and --text-6xl overrides", async () => {
-      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
-
-      expect(createRoot).toHaveBeenCalled();
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      expect(renderMock).toHaveBeenCalledTimes(1);
-
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const jsxString = JSON.stringify(renderedJsx);
-      expect(jsxString).toContain("--spacing: 4px");
-      expect(jsxString).toContain("--text-sm: 14px");
-      expect(jsxString).toContain("--text-6xl: 60px");
+  describe("independence from the host page's root font size", () => {
+    it.each(["base.css", "timer.css"])("should not use rem in %s", (file) => {
+      expect(readFileSync(`src/styles/${file}`, "utf8")).not.toMatch(/[\d.]rem\b/);
     });
   });
 
   describe("inline CSS injection", () => {
-    it("should inject the global styles into the rendered output", async () => {
+    it("should inject the timer styles into the rendered output", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const jsxString = JSON.stringify(renderedJsx);
-      expect(jsxString).toContain(".mock-styles { color: red; }");
+      const [style] = renderedChildren();
+      expect(style.type).toBe("style");
+      expect(style.props.children).toBe(".mock-styles { color: red; }");
     });
   });
 
@@ -582,22 +570,17 @@ describe("content script", () => {
     });
   });
 
-  describe("React render", () => {
-    it("should call createRoot with the shadow container", async () => {
+  describe("render", () => {
+    it("should render once into the shadow container", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      expect(createRoot).toHaveBeenCalledWith(mockShadowContainer);
+      expect(render).toHaveBeenCalledExactlyOnceWith(expect.anything(), mockShadowContainer);
     });
 
     it("should pass correct Timer props including duration from message", async () => {
       await messageListener({ duration: 600 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-
-      // Navigate JSX tree: StrictMode > [style, style, Timer]
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.initialTime).toBe(600);
       expect(typeof timerElement.props.close).toBe("function");
@@ -614,10 +597,7 @@ describe("content script", () => {
 
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.soundEnabled).toBe(false);
     });
@@ -631,10 +611,7 @@ describe("content script", () => {
 
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.alarmSound).toBe("Piano");
       expect(timerElement.props.volume).toBe(0.8);
@@ -643,10 +620,7 @@ describe("content script", () => {
     it("should provide a close function that removes the contentRoot from the DOM", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       timerElement.props.close();
 

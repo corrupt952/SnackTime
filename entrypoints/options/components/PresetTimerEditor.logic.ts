@@ -1,12 +1,11 @@
 import type { PresetTimer } from "@/domain/settings/models/settings";
-import type { LucideIcon } from "lucide-react";
-import { Timer, BookOpen, Coffee, Brain, Briefcase } from "lucide-react";
+import { Timer, BookOpen, Coffee, Brain, Briefcase, type Icon } from "@/components/icons";
 
 export type TemplateId = "breaks" | "pomodoro" | "study" | "meditation" | "meetings";
 
 export interface QuickTemplate {
   id: TemplateId;
-  icon: LucideIcon;
+  icon: Icon;
   presets: PresetTimer[];
 }
 

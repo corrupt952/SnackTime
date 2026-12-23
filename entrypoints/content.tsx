@@ -1,11 +1,9 @@
 import { Settings } from "@/domain/settings/models/settings";
-import styles from "@/styles/globals.css?inline";
+import styles from "@/styles/timer.css?inline";
 import { getEffectiveColorScheme } from "@/lib/color-scheme";
 import { changeLanguage } from "@/i18n/config";
 import { NotificationType } from "@/types/enums/NotificationType";
-import React from "react";
-import { createRoot } from "react-dom/client";
-import "@/i18n";
+import { render } from "preact";
 import Timer from "./content/Timer";
 
 export default defineContentScript({
@@ -118,25 +116,9 @@ export default defineContentScript({
         }
       };
 
-      // Override Tailwind's rem-based CSS variables with fixed px values
-      // to prevent timer size from varying with host page's <html> font-size.
-      // In Tailwind v4, --spacing controls all spacing utilities (h-*, w-*, p-*, gap-*, etc.)
-      // and --text-* controls font sizes. By fixing these to px, the timer renders
-      // consistently regardless of the host page's root font-size setting.
-      const remOverrides = `
-    :host {
-      --spacing: 4px;
-      --text-sm: 14px;
-      --text-sm--line-height: 1.43;
-      --text-6xl: 60px;
-      --text-6xl--line-height: 1;
-    }
-  `;
-
-      createRoot(shadowContainer).render(
-        <React.StrictMode>
+      render(
+        <>
           <style>{styles}</style>
-          <style>{remOverrides}</style>
           <Timer
             initialTime={duration}
             close={deleteRoot}
@@ -144,7 +126,8 @@ export default defineContentScript({
             alarmSound={settings.alarmSound}
             volume={settings.volume}
           />
-        </React.StrictMode>,
+        </>,
+        shadowContainer,
       );
     });
   },

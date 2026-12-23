@@ -28,15 +28,15 @@ test.describe("Options Page - Sound Disabled When None", () => {
     await optionsPage.verifyNotificationTypeSelected("alarm");
 
     // Verify sound container is interactive
-    await expect(optionsPage.soundSettingsContainer).not.toHaveClass(/pointer-events-none/);
+    await expect(optionsPage.soundSettingsContainer).toHaveCSS("pointer-events", "auto");
 
     // Switch to None
     await optionsPage.selectNotificationType("none");
     await optionsPage.verifyNotificationTypeSelected("none");
 
-    // Sound settings container should have pointer-events-none and reduced opacity
-    await expect(optionsPage.soundSettingsContainer).toHaveClass(/pointer-events-none/);
-    await expect(optionsPage.soundSettingsContainer).toHaveClass(/opacity-50/);
+    await expect(optionsPage.soundSettingsContainer).toHaveCSS("pointer-events", "none");
+    await expect(optionsPage.soundSettingsContainer).toHaveCSS("opacity", "0.5");
+    await expect(optionsPage.getSoundRadio("Simple")).toBeDisabled();
   });
 
   test("should disable volume slider when notification type is None", async ({ extensionId, page }) => {
@@ -48,15 +48,15 @@ test.describe("Options Page - Sound Disabled When None", () => {
     await optionsPage.verifyNotificationTypeSelected("alarm");
 
     // Verify volume container is interactive
-    await expect(optionsPage.volumeSettingsContainer).not.toHaveClass(/pointer-events-none/);
+    await expect(optionsPage.volumeSettingsContainer).toHaveCSS("pointer-events", "auto");
 
     // Switch to None
     await optionsPage.selectNotificationType("none");
     await optionsPage.verifyNotificationTypeSelected("none");
 
-    // Volume settings container should have pointer-events-none and reduced opacity
-    await expect(optionsPage.volumeSettingsContainer).toHaveClass(/pointer-events-none/);
-    await expect(optionsPage.volumeSettingsContainer).toHaveClass(/opacity-50/);
+    await expect(optionsPage.volumeSettingsContainer).toHaveCSS("pointer-events", "none");
+    await expect(optionsPage.volumeSettingsContainer).toHaveCSS("opacity", "0.5");
+    await expect(optionsPage.volumeSlider).toBeDisabled();
   });
 
   test("should re-enable sound and volume when switching back to alarm", async ({ extensionId, page }) => {
@@ -67,16 +67,16 @@ test.describe("Options Page - Sound Disabled When None", () => {
     await optionsPage.selectNotificationType("none");
     await optionsPage.verifyNotificationTypeSelected("none");
 
-    await expect(optionsPage.soundSettingsContainer).toHaveClass(/pointer-events-none/);
-    await expect(optionsPage.volumeSettingsContainer).toHaveClass(/pointer-events-none/);
+    await expect(optionsPage.soundSettingsContainer).toHaveCSS("pointer-events", "none");
+    await expect(optionsPage.volumeSettingsContainer).toHaveCSS("pointer-events", "none");
 
     // Switch back to alarm
     await optionsPage.selectNotificationType("alarm");
     await optionsPage.verifyNotificationTypeSelected("alarm");
 
     // Both containers should be interactive again
-    await expect(optionsPage.soundSettingsContainer).not.toHaveClass(/pointer-events-none/);
-    await expect(optionsPage.volumeSettingsContainer).not.toHaveClass(/pointer-events-none/);
+    await expect(optionsPage.soundSettingsContainer).toHaveCSS("pointer-events", "auto");
+    await expect(optionsPage.volumeSettingsContainer).toHaveCSS("pointer-events", "auto");
   });
 });
 

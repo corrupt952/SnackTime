@@ -1,155 +1,147 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { resolveLanguage, changeLanguage, supportedLanguages, resources, defaultNS } from "./config";
-import i18n from "i18next";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installDom, mount } from "@/test/dom";
+import { act } from "preact/test-utils";
+import { h } from "preact";
+import { changeLanguage, resolveLanguage, supportedLanguages, t, useTranslation, type TranslationKey } from "./config";
+import { en, ja } from "./locales";
 
-// Mock chrome.i18n
-const mockChrome = {
-  i18n: {
-    getUILanguage: vi.fn(),
-  },
-};
+const originalChrome = globalThis.chrome;
+const getUILanguage = vi.fn();
+
+const flatten = (node: object, prefix = ""): [string, string][] =>
+  Object.entries(node).flatMap(([key, value]) =>
+    typeof value === "string" ? [[prefix + key, value]] : flatten(value, `${prefix}${key}.`),
+  );
 
 describe("i18n/config", () => {
-  const originalChrome = global.chrome;
-  const originalNavigator = global.navigator;
-
   beforeEach(() => {
-    vi.resetAllMocks();
-    // Reset chrome mock
-    (global as any).chrome = mockChrome;
+    getUILanguage.mockReset();
+    vi.stubGlobal("chrome", { i18n: { getUILanguage } });
   });
 
   afterEach(() => {
-    (global as any).chrome = originalChrome;
+    vi.unstubAllGlobals();
+    globalThis.chrome = originalChrome;
   });
 
-  describe("supportedLanguages", () => {
-    it("should include system, en, and ja languages", () => {
-      expect(supportedLanguages).toHaveLength(3);
-      expect(supportedLanguages.map((l) => l.code)).toEqual(["system", "en", "ja"]);
-    });
-
-    it("should have correct language names", () => {
-      const system = supportedLanguages.find((l) => l.code === "system");
-      const en = supportedLanguages.find((l) => l.code === "en");
-      const ja = supportedLanguages.find((l) => l.code === "ja");
-
-      expect(system?.name).toBe("System");
-      expect(en?.name).toBe("English");
-      expect(ja?.name).toBe("Japanese");
-    });
-
-    it("should have native names", () => {
-      const en = supportedLanguages.find((l) => l.code === "en");
-      const ja = supportedLanguages.find((l) => l.code === "ja");
-
-      expect(en?.nativeName).toBe("English");
-      expect(ja?.nativeName).toBe("日本語");
-    });
-  });
-
-  describe("resources", () => {
-    it("should have en and ja resources", () => {
-      expect(resources.en).toBeDefined();
-      expect(resources.ja).toBeDefined();
-    });
-
-    it("should have translation namespace", () => {
-      expect(resources.en.translation).toBeDefined();
-      expect(resources.ja.translation).toBeDefined();
-    });
-  });
-
-  describe("defaultNS", () => {
-    it("should be translation", () => {
-      expect(defaultNS).toBe("translation");
-    });
+  it("offers the system language, English and Japanese", () => {
+    expect(supportedLanguages).toEqual([
+      { code: "system", nativeName: "System" },
+      { code: "en", nativeName: "English" },
+      { code: "ja", nativeName: "日本語" },
+    ]);
   });
 
   describe("resolveLanguage", () => {
-    it("should return en when language is en", () => {
-      expect(resolveLanguage("en")).toBe("en");
+    it.each(["en", "ja"] as const)("returns %s as it is", (language) => {
+      getUILanguage.mockReturnValue(language === "en" ? "ja" : "en");
+
+      expect(resolveLanguage(language)).toBe(language);
     });
 
-    it("should return ja when language is ja", () => {
-      expect(resolveLanguage("ja")).toBe("ja");
+    it.each([
+      ["ja", "ja"],
+      ["ja-JP", "ja"],
+      ["en", "en"],
+      ["en-US", "en"],
+      ["fr", "en"],
+      ["", "en"],
+    ])("resolves the browser language %j to %s", (browserLanguage, expected) => {
+      getUILanguage.mockReturnValue(browserLanguage);
+
+      expect(resolveLanguage("system")).toBe(expected);
     });
 
-    describe("with system language", () => {
-      it("should return ja when chrome.i18n returns ja", () => {
-        mockChrome.i18n.getUILanguage.mockReturnValue("ja");
-        expect(resolveLanguage("system")).toBe("ja");
-      });
+    it.each([
+      ["ja-JP", "ja"],
+      ["de-DE", "en"],
+      [undefined, "en"],
+    ])("uses navigator.language %j when chrome.i18n is missing", (language, expected) => {
+      vi.stubGlobal("chrome", undefined);
+      vi.stubGlobal("navigator", { language });
 
-      it("should return ja when chrome.i18n returns ja-JP", () => {
-        mockChrome.i18n.getUILanguage.mockReturnValue("ja-JP");
-        expect(resolveLanguage("system")).toBe("ja");
-      });
-
-      it("should return en when chrome.i18n returns en", () => {
-        mockChrome.i18n.getUILanguage.mockReturnValue("en");
-        expect(resolveLanguage("system")).toBe("en");
-      });
-
-      it("should return en when chrome.i18n returns en-US", () => {
-        mockChrome.i18n.getUILanguage.mockReturnValue("en-US");
-        expect(resolveLanguage("system")).toBe("en");
-      });
-
-      it("should return en for other languages (fallback)", () => {
-        mockChrome.i18n.getUILanguage.mockReturnValue("fr");
-        expect(resolveLanguage("system")).toBe("en");
-      });
-
-      it("should fallback to navigator.language when chrome.i18n is unavailable", () => {
-        (global as any).chrome = undefined;
-        Object.defineProperty(global, "navigator", {
-          value: { language: "ja-JP" },
-          writable: true,
-        });
-
-        expect(resolveLanguage("system")).toBe("ja");
-
-        Object.defineProperty(global, "navigator", {
-          value: originalNavigator,
-          writable: true,
-        });
-      });
-
-      it("should return en when navigator.language is not Japanese", () => {
-        (global as any).chrome = undefined;
-        Object.defineProperty(global, "navigator", {
-          value: { language: "de-DE" },
-          writable: true,
-        });
-
-        expect(resolveLanguage("system")).toBe("en");
-
-        Object.defineProperty(global, "navigator", {
-          value: originalNavigator,
-          writable: true,
-        });
-      });
+      expect(resolveLanguage("system")).toBe(expected);
     });
   });
 
-  describe("changeLanguage", () => {
-    it("should call i18n.changeLanguage with resolved language", () => {
-      const spy = vi.spyOn(i18n, "changeLanguage");
+  describe("t", () => {
+    it.each([
+      ["en", en],
+      ["ja", ja],
+    ] as const)("returns every text in %s", (language, dictionary) => {
+      changeLanguage(language);
 
-      changeLanguage("en");
-      expect(spy).toHaveBeenCalledWith("en");
-
-      changeLanguage("ja");
-      expect(spy).toHaveBeenCalledWith("ja");
+      flatten(dictionary).forEach(([key, text]) => {
+        expect(t(key as TranslationKey)).toBe(text);
+      });
     });
 
-    it("should resolve system language before changing", () => {
-      const spy = vi.spyOn(i18n, "changeLanguage");
-      mockChrome.i18n.getUILanguage.mockReturnValue("ja");
+    it("has the same keys in both languages", () => {
+      const keys = (dictionary: object) => flatten(dictionary).map(([key]) => key);
+
+      expect(keys(ja)).toEqual(keys(en));
+    });
+
+    it("follows the browser when the system language is selected", () => {
+      getUILanguage.mockReturnValue("ja");
 
       changeLanguage("system");
-      expect(spy).toHaveBeenCalledWith("ja");
+
+      expect(t("common.cancel")).toBe("キャンセル");
+    });
+
+    it("fills in the parameters", () => {
+      changeLanguage("en");
+      expect(t("presetEditor.preset", { number: 1 })).toBe("Preset 1");
+      expect(t("presetEditor.preset", { number: 0 })).toBe("Preset 0");
+
+      changeLanguage("ja");
+      expect(t("presetEditor.preset", { number: 4 })).toBe("プリセット 4");
+    });
+
+    it("leaves the placeholder when a parameter is missing", () => {
+      changeLanguage("en");
+
+      expect(t("presetEditor.preset")).toBe("Preset {{number}}");
+    });
+  });
+
+  it("starts with the browser language", async () => {
+    getUILanguage.mockReturnValue("ja-JP");
+    vi.resetModules();
+
+    const fresh = await import("./config");
+
+    expect(fresh.t("common.set")).toBe("設定");
+  });
+
+  describe("useTranslation", () => {
+    const Label = () => h("p", null, useTranslation().t("common.cancel"));
+
+    beforeEach(() => {
+      installDom();
+      changeLanguage("en");
+    });
+
+    it("renders again when the language changes", async () => {
+      const { container, unmount } = await mount(h("div", null, h(Label, null), h(Label, null)));
+      expect(container.textContent).toBe("CancelCancel");
+
+      await act(async () => changeLanguage("ja"));
+      expect(container.textContent).toBe("キャンセルキャンセル");
+
+      await act(async () => changeLanguage("en"));
+      expect(container.textContent).toBe("CancelCancel");
+      await unmount();
+    });
+
+    it("stops listening after it is removed", async () => {
+      const { container, unmount } = await mount(h(Label, null));
+
+      await unmount();
+      await act(async () => changeLanguage("ja"));
+
+      expect(container.textContent).toBe("");
     });
   });
 });

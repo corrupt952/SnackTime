@@ -7,15 +7,15 @@ import {
   Flower,
   MoonStar,
   Flower2,
-  Sparkles,
   Circle,
   Fish,
   Sunset,
   PenTool,
   Film,
   CloudRain,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
+import type { TranslationKey } from "@/i18n/config";
 
 export enum ColorScheme {
   System = "system",
@@ -37,8 +37,8 @@ export enum ColorScheme {
 export type ThemeCategory = "basic" | "seijaku";
 
 export interface ThemeCategoryMetadata {
-  labelKey: string;
-  icon: LucideIcon;
+  labelKey: TranslationKey;
+  icon: Icon;
 }
 
 export const themeCategories: Record<ThemeCategory, ThemeCategoryMetadata> = {
@@ -49,7 +49,7 @@ export const themeCategories: Record<ThemeCategory, ThemeCategoryMetadata> = {
 export const themeCategoryOrder: ThemeCategory[] = ["basic", "seijaku"];
 
 interface ColorSchemeMetadata {
-  icon: LucideIcon;
+  icon: Icon;
   category: ThemeCategory;
 }
 
@@ -74,10 +74,6 @@ export const getThemesByCategory = (category: ThemeCategory): ColorScheme[] => {
   return Object.entries(colorSchemeMetadata)
     .filter(([_, meta]) => meta.category === category)
     .map(([scheme]) => scheme as ColorScheme);
-};
-
-export const getColorSchemeIcon = (scheme: ColorScheme): LucideIcon => {
-  return colorSchemeMetadata[scheme]?.icon ?? Sparkles;
 };
 
 /**

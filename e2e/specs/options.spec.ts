@@ -196,7 +196,7 @@ test.describe("Options Page - Notification (Page Object Pattern)", () => {
 
     await optionsPage.selectNotificationType("none");
     await optionsPage.verifyNotificationTypeSelected("none");
-    await expect(optionsPage.volumeSlider).toHaveAttribute('data-disabled', '');
+    await expect(optionsPage.volumeSlider).toBeDisabled();
   });
 });
 

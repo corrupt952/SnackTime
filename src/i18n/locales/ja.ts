@@ -117,7 +117,7 @@ export const ja = {
       title: "カスタムプリセット",
       description: "各プリセットボタンの時間を自由に設定",
     },
-    preset: "プリセット {{number,number}}",
+    preset: "プリセット {{number}}",
     minutes: "分",
     resetToDefaults: "デフォルトに戻す",
     custom: "カスタム",
