@@ -29,6 +29,22 @@ test.describe("Options", () => {
     await expect(input).toHaveValue("30");
   });
 
+  test("should keep a preset after holding the arrow key", async ({ extensionId, page }) => {
+    const options = new OptionsPage(page, extensionId);
+    await options.open();
+    const input = options.presetInputs.first();
+
+    await input.focus();
+    for (let i = 0; i < 150; i++) {
+      await page.keyboard.down("ArrowUp");
+    }
+    await page.keyboard.up("ArrowUp");
+    await expect(input).toHaveValue("151");
+
+    await options.reload();
+    await expect(input).toHaveValue("151");
+  });
+
   test("should ignore clicks on the sounds while notifications are off", async ({ extensionId, page }) => {
     const options = new OptionsPage(page, extensionId);
     await options.open();

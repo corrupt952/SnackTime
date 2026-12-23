@@ -2,6 +2,7 @@ import type { PresetTimer } from "@/domain/settings/models/settings";
 import { Button } from "@/components/ui/button";
 import { Settings } from "@/components/icons";
 import { useTranslation } from "@/i18n/config";
+import { useDraft } from "@/lib/hooks/use-draft";
 import {
   quickTemplateData,
   getSelectedTemplateId,
@@ -11,17 +12,18 @@ import {
 
 interface PresetTimerEditorProps {
   presets: PresetTimer[];
-  onChange: (presets: PresetTimer[]) => void;
+  onCommit: (presets: PresetTimer[]) => void;
 }
 
-export function PresetTimerEditor({ presets, onChange }: PresetTimerEditorProps) {
+export function PresetTimerEditor({ presets, onCommit }: PresetTimerEditorProps) {
   const { t } = useTranslation();
-  const selectedTemplateId = getSelectedTemplateId(presets);
+  const { current, change, commitEvents } = useDraft(presets, onCommit);
+  const selectedTemplateId = getSelectedTemplateId(current);
 
   const handleMinutesInput = (index: number, minutes: number, input: HTMLInputElement) => {
-    const newPresets = updatePresetAtIndex(presets, index, input.value);
+    const newPresets = updatePresetAtIndex(current, index, input.value);
     if (newPresets) {
-      onChange(newPresets);
+      change(newPresets);
     } else {
       input.value = String(minutes);
     }
@@ -34,7 +36,7 @@ export function PresetTimerEditor({ presets, onChange }: PresetTimerEditorProps)
         <p className="field__description">{t("presetEditor.quickTemplates.description")}</p>
         <div className="choices choices--always-3">
           {quickTemplateData.map((template) => (
-            <button key={template.id} type="button" onClick={() => onChange(template.presets)} className="choice">
+            <button key={template.id} type="button" onClick={() => onCommit(template.presets)} className="choice">
               <span className="choice__icon">
                 <template.icon />
               </span>
@@ -62,13 +64,14 @@ export function PresetTimerEditor({ presets, onChange }: PresetTimerEditorProps)
         <h3 className="field__title">{t("presetEditor.customPresets.title")}</h3>
         <p className="field__description">{t("presetEditor.customPresets.description")}</p>
         <div className="presets">
-          {presets.map((preset, index) => (
+          {current.map((preset, index) => (
             <label key={index}>
               <span className="text">{t("presetEditor.preset", { number: index + 1 })}</span>
               <input
                 type="number"
                 value={preset.minutes}
                 onInput={(event) => handleMinutesInput(index, preset.minutes, event.currentTarget)}
+                {...commitEvents}
                 min="0"
                 max="999"
                 className="presets__input"
@@ -79,7 +82,7 @@ export function PresetTimerEditor({ presets, onChange }: PresetTimerEditorProps)
         </div>
       </div>
 
-      <Button variant="outline" size="small" onClick={() => onChange(DEFAULT_PRESETS)}>
+      <Button variant="outline" size="small" onClick={() => onCommit(DEFAULT_PRESETS)}>
         {t("presetEditor.resetToDefaults")}
       </Button>
     </div>

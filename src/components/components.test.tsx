@@ -106,7 +106,7 @@ describe("SettingsSection", () => {
 });
 
 describe("VolumeControl", () => {
-  const props = { value: 0.5, onValueChange: vi.fn(), onValueCommit: vi.fn(), label: "Volume" };
+  const props = { value: 0.5, onCommit: vi.fn(), label: "Volume" };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -131,53 +131,17 @@ describe("VolumeControl", () => {
     ["0", 0],
     ["57", 0.57],
     ["100", 1],
-  ])("reports the slider position %s as %f", async (position, expected) => {
-    const { container } = await mount(<VolumeControl {...props} />);
-
-    await container.find("input").input(position);
-
-    expect(props.onValueChange).toHaveBeenCalledExactlyOnceWith(expected);
-  });
-
-  it("commits only the last value of a drag", async () => {
+  ])("shows the slider position %s and commits it as %f on release", async (position, expected) => {
     const { container } = await mount(<VolumeControl {...props} />);
     const slider = container.find("input");
 
-    for (const position of ["60", "100", "0", "20"]) {
-      await slider.input(position);
-    }
-    expect(props.onValueCommit).not.toHaveBeenCalled();
+    await slider.input(position);
+    expect(container.find("output").textContent).toBe(`${position}%`);
+    expect(slider.style["--fill"]).toBe(`${position}%`);
+    expect(props.onCommit).not.toHaveBeenCalled();
 
     await slider.change();
-    expect(props.onValueCommit).toHaveBeenCalledExactlyOnceWith(0.2);
-  });
-
-  it.each(["keyup", "blur"])("commits once on %s when a key was held down", async (end) => {
-    const { container } = await mount(<VolumeControl {...props} />);
-    const slider = container.find("input");
-
-    slider.dispatch("keydown");
-    for (const position of ["51", "52", "53"]) {
-      slider.dispatch("keydown");
-      await slider.input(position);
-      await slider.change();
-    }
-    expect(props.onValueCommit).not.toHaveBeenCalled();
-
-    slider.dispatch(end);
-    expect(props.onValueCommit).toHaveBeenCalledExactlyOnceWith(0.53);
-
-    await slider.input("70");
-    await slider.change();
-    expect(props.onValueCommit).toHaveBeenLastCalledWith(0.7);
-  });
-
-  it("commits nothing when the value did not change", async () => {
-    const { container } = await mount(<VolumeControl {...props} />);
-
-    ["keydown", "keyup", "blur"].forEach((type) => container.find("input").dispatch(type));
-
-    expect(props.onValueCommit).not.toHaveBeenCalled();
+    expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
   it("can be disabled", async () => {

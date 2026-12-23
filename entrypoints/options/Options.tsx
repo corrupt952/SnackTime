@@ -46,10 +46,8 @@ const Options = () => {
     });
   }, []);
 
-  const show = (changes: Partial<ExtensionSettings>) => setSettings((current) => ({ ...current, ...changes }));
-
   const change = (changes: Partial<ExtensionSettings>) => {
-    show(changes);
+    setSettings((current) => ({ ...current, ...changes }));
     Settings.set(changes);
   };
 
@@ -127,7 +125,7 @@ const Options = () => {
 
             <div>
               <h3 className="field__title">{t("options.general.presetTimers")}</h3>
-              <PresetTimerEditor presets={presetTimers} onChange={(presetTimers) => change({ presetTimers })} />
+              <PresetTimerEditor presets={presetTimers} onCommit={(presetTimers) => change({ presetTimers })} />
             </div>
           </SettingsSection>
 
@@ -197,8 +195,7 @@ const Options = () => {
               <h3 className="field__title">{t("options.notification.volume")}</h3>
               <VolumeControl
                 value={volume}
-                onValueChange={(volume) => show({ volume })}
-                onValueCommit={(volume) => change({ volume })}
+                onCommit={(volume) => change({ volume })}
                 label={t("options.notification.volume")}
                 disabled={isSilent}
               />

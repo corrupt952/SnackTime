@@ -241,6 +241,7 @@ describe("Options", () => {
 
       await choose("#alarm-sound-SteelDrums");
       await container.find(".volume input").input("30");
+      await container.find(".volume input").change();
       await container.button("Preview").click();
       expect(fetch).toHaveBeenLastCalledWith("chrome-extension://test/sounds/SteelDrums.wav");
       expect(source.start).toHaveBeenCalledTimes(2);
@@ -251,12 +252,14 @@ describe("Options", () => {
     it("shows the volume while the slider moves and saves it once on release", async () => {
       await open();
       const slider = container.find(".volume input");
+      const pageRenders = vi.spyOn(chrome.runtime, "getManifest");
 
       for (let position = 0; position <= 100; position++) {
         await slider.input(String(position));
         expect(container.find("output").textContent).toBe(`${position}%`);
       }
       expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+      expect(pageRenders).not.toHaveBeenCalled();
 
       await slider.change();
       expect(mockedChrome.storage.sync.set).toHaveBeenCalledExactlyOnceWith({ volume: 1 });
@@ -275,18 +278,48 @@ describe("Options", () => {
       await open({ presetTimers: minutes(20, 3, 5, 10) });
 
       await presetInputs()[0]!.input(value);
+      expect(presetValues()).toEqual([expected, 3, 5, 10]);
 
+      await presetInputs()[0]!.change();
       expect(presetValues()).toEqual([expected, 3, 5, 10]);
       expect(stored).toMatchObject({ presetTimers: minutes(expected, 3, 5, 10) });
+    });
+
+    it("saves once when the arrow key is held down", async () => {
+      await open();
+      const input = presetInputs()[0]!;
+
+      for (let value = 2; value <= 200; value++) {
+        input.dispatch("keydown");
+        await input.input(String(value));
+        await input.change();
+      }
+      expect(presetValues()).toEqual([200, 3, 5, 10]);
+      expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+
+      await run(() => input.dispatch("keyup"));
+      expect(mockedChrome.storage.sync.set).toHaveBeenCalledExactlyOnceWith({ presetTimers: minutes(200, 3, 5, 10) });
+    });
+
+    it("keeps the changes of several inputs", async () => {
+      await open();
+
+      for (const [index, value] of ["11", "12", "13", "14"].entries()) {
+        await presetInputs()[index]!.input(value);
+        await run(() => presetInputs()[index]!.dispatch("blur"));
+      }
+
+      expect(stored).toMatchObject({ presetTimers: minutes(11, 12, 13, 14) });
     });
 
     it.each(["", "-1", "1000", "abc"])("puts the last value back for %j", async (value) => {
       await open({ presetTimers: minutes(20, 3, 5, 10) });
 
       await presetInputs()[0]!.input(value);
+      await presetInputs()[0]!.change();
 
       expect(presetValues()).toEqual([20, 3, 5, 10]);
-      expect(stored).toMatchObject({ presetTimers: minutes(20, 3, 5, 10) });
+      expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
     });
 
     it("puts the latest value back after a valid change", async () => {

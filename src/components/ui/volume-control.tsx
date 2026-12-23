@@ -1,26 +1,16 @@
-import { useRef } from "preact/hooks";
 import { Volume2 } from "@/components/icons";
+import { useDraft } from "@/lib/hooks/use-draft";
 
 interface VolumeControlProps {
   value: number;
-  onValueChange: (value: number) => void;
-  onValueCommit: (value: number) => void;
+  onCommit: (value: number) => void;
   label: string;
   disabled?: boolean;
 }
 
-export function VolumeControl({ value, onValueChange, onValueCommit, label, disabled = false }: VolumeControlProps) {
-  const percentage = Math.round(value * 100);
-  const uncommitted = useRef<number | null>(null);
-  const isKeyDown = useRef(false);
-
-  const commit = () => {
-    isKeyDown.current = false;
-    if (uncommitted.current !== null) {
-      onValueCommit(uncommitted.current);
-      uncommitted.current = null;
-    }
-  };
+export function VolumeControl({ value, onCommit, label, disabled = false }: VolumeControlProps) {
+  const { current, change, commitEvents } = useDraft(value, onCommit);
+  const percentage = Math.round(current * 100);
 
   return (
     <div className="volume">
@@ -31,18 +21,8 @@ export function VolumeControl({ value, onValueChange, onValueCommit, label, disa
         max={100}
         step={1}
         value={percentage}
-        onInput={(event) => {
-          uncommitted.current = event.currentTarget.valueAsNumber / 100;
-          onValueChange(uncommitted.current);
-        }}
-        onChange={() => {
-          if (!isKeyDown.current) commit();
-        }}
-        onKeyDown={() => {
-          isKeyDown.current = true;
-        }}
-        onKeyUp={commit}
-        onBlur={commit}
+        onInput={(event) => change(event.currentTarget.valueAsNumber / 100)}
+        {...commitEvents}
         disabled={disabled}
         aria-label={label}
         style={{ "--fill": `${percentage}%` }}
