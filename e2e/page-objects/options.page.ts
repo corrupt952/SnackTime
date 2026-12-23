@@ -276,8 +276,4 @@ export class OptionsPage extends BasePage {
     const section = this.getSectionHeader(sectionName);
     await section.scrollIntoViewIfNeeded();
   }
-
-  async waitForUpdate(ms: number = 500): Promise<void> {
-    await this.page.waitForTimeout(ms);
-  }
 }

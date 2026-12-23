@@ -132,10 +132,6 @@ export class PopupPage extends BasePage {
     return this.page.locator(".popup__list").nth(1).locator("button");
   }
 
-  async getHistoryCount(): Promise<number> {
-    return await this.getHistoryItems().count();
-  }
-
   async clickHistoryItem(index: number): Promise<void> {
     await this.getHistoryItems().nth(index).click();
   }

@@ -61,7 +61,7 @@ test.describe("Sound Settings - Persistence", () => {
 
     // Adjust volume to a specific level
     await optionsPage.adjustVolume(30, "right");
-    const volumeTextBefore = await optionsPage.volumePercentage.textContent();
+    await expect(optionsPage.volumePercentage).toHaveText("80%");
 
     // Reload and verify both settings persisted
     await optionsPage.reloadAndWaitForPage();
@@ -69,8 +69,7 @@ test.describe("Sound Settings - Persistence", () => {
     await optionsPage.verifyNotificationTypeSelected("alarm");
     await optionsPage.verifySoundSelected("Vibraphone");
 
-    const volumeTextAfter = await optionsPage.volumePercentage.textContent();
-    expect(volumeTextAfter).toBe(volumeTextBefore);
+    await expect(optionsPage.volumePercentage).toHaveText("80%");
   });
 
   test("should persist notification type None after reload and restore settings when switching back", async ({

@@ -6,8 +6,8 @@ export class ContentTimerPage extends BasePage {
     return this.page.locator("#snack-time-root").first();
   }
 
-  async waitForTimer(): Promise<void> {
-    await this.page.waitForSelector("#snack-time-root");
+  async waitForTimer(count = 1): Promise<void> {
+    await expect(this.page.locator("#snack-time-root")).toHaveCount(count);
   }
 
   async verifyTimerVisible(): Promise<void> {

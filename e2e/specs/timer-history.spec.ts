@@ -91,7 +91,7 @@ test.describe("Timer History", () => {
     // Start multiple timers with different durations
     const durations = ["5", "10", "15"] as const; // 1:00, 3:00, 5:00
 
-    for (const duration of durations) {
+    for (const [index, duration] of durations.entries()) {
       const popupPageHandle = await context.newPage();
       const popupPage = new PopupPage(popupPageHandle, extensionId);
       await popupPage.open();
@@ -99,11 +99,8 @@ test.describe("Timer History", () => {
       await contentPage.bringToFront();
       await popupPage.clickPresetButton(duration);
 
-      await contentPage.waitForTimer();
+      await contentPage.waitForTimer(index + 1);
       await popupPage.close();
-
-      // Wait a bit between timers
-      await page.waitForTimeout(1000);
     }
 
     // Open popup and check history order
@@ -134,7 +131,7 @@ test.describe("Timer History", () => {
     // Start 3 different timers
     const durations = ["5", "10", "15"] as const;
 
-    for (const duration of durations) {
+    for (const [index, duration] of durations.entries()) {
       const popupPageHandle = await context.newPage();
       const popupPage = new PopupPage(popupPageHandle, extensionId);
       await popupPage.open();
@@ -142,9 +139,8 @@ test.describe("Timer History", () => {
       await contentPage.bringToFront();
       await popupPage.clickPresetButton(duration);
 
-      await contentPage.waitForTimer();
+      await contentPage.waitForTimer(index + 1);
       await popupPage.close();
-      await page.waitForTimeout(500);
     }
 
     // Start the first timer again (5 minutes / 1:00)
@@ -155,7 +151,7 @@ test.describe("Timer History", () => {
     await contentPage.bringToFront();
     await popupPage.clickPresetButton("5");
 
-    await contentPage.waitForTimer();
+    await contentPage.waitForTimer(4);
     await popupPage.close();
 
     // Check history
@@ -196,28 +192,13 @@ test.describe("Timer History", () => {
     await contentPage.waitForTimer();
     await popupPage.close();
 
-    // Wait a bit to ensure history is saved
-    await page.waitForTimeout(1000);
-
     // Open popup in a new context to simulate new session
     const popupPageHandle2 = await context.newPage();
     const popupPage2 = new PopupPage(popupPageHandle2, extensionId);
     await popupPage2.open();
 
     // History should still be there
-    const count = await popupPage2.getHistoryCount();
-    expect(count).toBeGreaterThan(0);
-
-    // Check if our timer is in history
-    let found = false;
-    for (let i = 0; i < count; i++) {
-      const text = await popupPage2.getHistoryItemText(i);
-      if (text.includes("10:00")) {
-        found = true;
-        break;
-      }
-    }
-    expect(found).toBe(true);
+    await expect(popupPage2.getHistoryItems()).toHaveText(["10:00"]);
 
     await popupPage2.close();
   });

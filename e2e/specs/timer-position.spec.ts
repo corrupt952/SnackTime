@@ -51,11 +51,11 @@ test.describe("Timer Position", () => {
 
         await contentPage.bringToFront();
         await popupPage.clickPresetButton("5"); // 1:00
+        await contentPage.waitForTimer();
         await popupPage.close();
 
         // Verify timer position
         await page.bringToFront();
-        await contentPage.waitForTimer();
         await contentPage.verifyTimerVisible();
 
         const styles = await contentPage.getTimerStyles();
@@ -100,6 +100,7 @@ test.describe("Timer Position", () => {
 
     await contentPage.bringToFront();
     await popupPage.clickPresetButton("5"); // 1:00
+    await contentPage.waitForTimer();
     await popupPage.close();
 
     // Verify timer is visible and draggable

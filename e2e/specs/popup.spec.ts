@@ -35,6 +35,7 @@ test.describe("Popup - Preset Buttons (Page Object Pattern)", () => {
 
     await contentPage.bringToFront();
     await popupPage2.clickPresetButton("10");
+    await contentPage.waitForTimer(2);
     await contentPage.verifyTimerVisible();
 
     await popupPage2.close();
@@ -44,6 +45,7 @@ test.describe("Popup - Preset Buttons (Page Object Pattern)", () => {
 
     await contentPage.bringToFront();
     await popupPage3.clickPresetButton("15");
+    await contentPage.waitForTimer(3);
     await contentPage.verifyTimerVisible();
 
     await popupPage3.close();
@@ -53,6 +55,7 @@ test.describe("Popup - Preset Buttons (Page Object Pattern)", () => {
 
     await contentPage.bringToFront();
     await popupPage4.clickPresetButton("25");
+    await contentPage.waitForTimer(4);
     await contentPage.verifyTimerVisible();
 
     await popupPage4.close();
