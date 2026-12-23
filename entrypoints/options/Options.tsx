@@ -219,7 +219,8 @@ const Options = () => {
               <h3 className="field__title">{t("options.notification.volume")}</h3>
               <VolumeControl
                 value={volume}
-                onValueChange={(volume) => change({ volume })}
+                onValueChange={(volume) => show({ volume })}
+                onValueCommit={(volume) => change({ volume })}
                 label={t("options.notification.volume")}
                 disabled={isSilent}
               />

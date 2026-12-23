@@ -186,15 +186,18 @@ describe("Options", () => {
       expect(container.findAll(".field--disabled")).toHaveLength(0);
     });
 
-    it("saves the volume while the slider moves", async () => {
+    it("shows the volume while the slider moves and saves it once on release", async () => {
       await open();
+      const slider = container.find(".volume input");
 
-      await container.find(".volume input").input("0");
-      expect(container.find("output").textContent).toBe("0%");
-      expect(stored).toMatchObject({ volume: 0 });
+      for (let position = 0; position <= 100; position++) {
+        await slider.input(String(position));
+        expect(container.find("output").textContent).toBe(`${position}%`);
+      }
+      expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
 
-      await container.find(".volume input").input("100");
-      expect(stored).toMatchObject({ volume: 1 });
+      await slider.change();
+      expect(mockedChrome.storage.sync.set).toHaveBeenCalledExactlyOnceWith({ volume: 1 });
     });
   });
 
