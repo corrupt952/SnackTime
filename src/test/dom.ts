@@ -245,8 +245,6 @@ export function installDom() {
   const fakeDocument = new FakeDocument(9);
   Object.assign(globalThis, { document: fakeDocument });
   Object.assign(window, {
-    setInterval: (...args: Parameters<typeof setInterval>) => setInterval(...args),
-    clearInterval: (id: number) => clearInterval(id),
     matchMedia: () => ({ matches: false }),
   });
   return fakeDocument;

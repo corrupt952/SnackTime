@@ -56,13 +56,14 @@ describe("Timer", () => {
     audioContext.decodeAudioData.mockResolvedValue(audioBuffer);
     fetchSound.mockResolvedValue({ arrayBuffer: async () => new ArrayBuffer(8) });
 
-    Object.assign(window, {
-      AudioContext: class {
+    vi.stubGlobal(
+      "AudioContext",
+      class {
         constructor() {
           return audioContext;
         }
       },
-    });
+    );
     Object.assign(globalThis, { fetch: fetchSound });
     Object.assign(chrome, { runtime: { getURL: (path: string) => `chrome-extension://test/${path}` } });
     changeLanguage("en");
@@ -80,6 +81,34 @@ describe("Timer", () => {
 
       expect(display()).toBe("00:10");
       expect(hasControl("pause")).toBe(true);
+    });
+
+    it("wakes up once per second", async () => {
+      await start();
+
+      for (const expected of ["00:09", "00:08", "00:07"]) {
+        await act(async () => {
+          await vi.advanceTimersToNextTimerAsync();
+        });
+        expect(display()).toBe(expected);
+      }
+    });
+
+    it("keeps the part of a second that passed before each pause", async () => {
+      await start();
+
+      for (let i = 0; i < 4; i++) {
+        await advance(490);
+        await control("pause").click();
+        await advance(5000);
+        await control("play").click();
+      }
+      expect(display()).toBe("00:09");
+
+      await advance(39);
+      expect(display()).toBe("00:09");
+      await advance(1);
+      expect(display()).toBe("00:08");
     });
 
     it("changes only when a whole second has passed", async () => {
@@ -112,13 +141,17 @@ describe("Timer", () => {
       expect(display()).toBe("59:59");
     });
 
-    it("catches up when the browser has delayed the interval", async () => {
+    it("catches up when the browser has delayed the update", async () => {
       await start();
 
-      vi.setSystemTime(Date.now() + 7000);
-      await advance(50);
-
+      vi.setSystemTime(Date.now() + 6300);
+      await advance(1000);
       expect(display()).toBe("00:03");
+
+      await advance(699);
+      expect(display()).toBe("00:03");
+      await advance(1);
+      expect(display()).toBe("00:02");
     });
   });
 
@@ -238,11 +271,11 @@ describe("Timer", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("shows the message when the interval fires long after the end", async () => {
+    it("shows the message when the update comes long after the end", async () => {
       await start();
 
       vi.setSystemTime(Date.now() + 3_600_000);
-      await advance(50);
+      await advance(1000);
 
       expect(display()).toBe("Time's up!");
     });
@@ -325,6 +358,34 @@ describe("Timer", () => {
       await control(icon).click();
 
       expect(source.stop).toHaveBeenCalledTimes(1);
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["volume-2", "rotate-cw", "x", "play"])("stays silent when %s is clicked before loading", async (icon) => {
+      let finishLoading = (_: unknown) => {};
+      audioContext.decodeAudioData.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(display()).toBe("Time's up!");
+
+      await control(icon).click();
+      finishLoading(audioBuffer);
+      await advance(0);
+
+      expect(source.start).not.toHaveBeenCalled();
+    });
+
+    it("rings once the sound is ready although the time is already up", async () => {
+      let finishLoading = (_: unknown) => {};
+      audioContext.decodeAudioData.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(source.start).not.toHaveBeenCalled();
+
+      finishLoading(audioBuffer);
+      await advance(0);
+
+      expect(fetchSound).toHaveBeenCalledTimes(1);
       expect(source.start).toHaveBeenCalledTimes(1);
     });
 
