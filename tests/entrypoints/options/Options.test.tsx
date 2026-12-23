@@ -223,15 +223,16 @@ describe("Options", () => {
         vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })),
       );
       Object.assign(chrome.runtime, { getURL: (path: string) => `chrome-extension://test/${path}` });
-      Object.assign(window, {
-        AudioContext: class {
+      vi.stubGlobal(
+        "AudioContext",
+        class {
           createGain = () => gainNode;
           createBufferSource = () => source;
           decodeAudioData = async () => ({});
           resume = async () => {};
           close = async () => {};
         },
-      });
+      );
       await open({ alarmSound: "Piano", volume: 0.8 });
 
       await container.button("Preview").click();
