@@ -39,7 +39,6 @@ describe("CustomDurationModal logic", () => {
     });
 
     it("should correctly sum hours, minutes, and seconds", () => {
-      // 2h 30m 45s = 7200 + 1800 + 45 = 9045
       expect(parseTimeToSeconds("02:30:45")).toBe(9045);
     });
   });

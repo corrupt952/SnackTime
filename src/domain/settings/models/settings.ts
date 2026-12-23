@@ -64,7 +64,6 @@ export class Settings {
 
   static async get(): Promise<ExtensionSettings> {
     try {
-      // Versions up to 2026.04.2 saved every setting under the single key "settings".
       const { settings: legacySettings, ...settings } = await chrome.storage.sync.get<StoredSettings>([
         "settings",
         ...(Object.keys(this.defaultSettings) as (keyof ExtensionSettings)[]),

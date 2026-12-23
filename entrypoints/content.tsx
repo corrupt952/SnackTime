@@ -21,7 +21,6 @@ export default defineContentScript({
       contentRoot.style.display = "block";
       contentRoot.style.position = "fixed";
 
-      // Apply timer position based on settings
       switch (settings.timerPosition) {
         case "top-left":
           contentRoot.style.top = "10px";
@@ -49,18 +48,13 @@ export default defineContentScript({
           contentRoot.style.right = "10px";
       }
       contentRoot.style.zIndex = "calc(infinity)";
-      // NOTE: These styles are essential to prevent inheritance from host page styles
-      // Fixed px value ensures consistent timer size regardless of host page's root font-size
       contentRoot.style.fontSize = "16px";
-      // Grid layout is required for proper timer structure
       contentRoot.style.display = "grid";
       contentRoot.style.gridTemplateRows = "1fr auto";
-      // Explicit font-family prevents unexpected font inheritance
       contentRoot.style.fontFamily = "Arial, sans-serif";
       contentRoot.style.pointerEvents = "auto";
       document.body.append(contentRoot);
 
-      // Dragging
       const documentListeners = new AbortController();
       const { signal } = documentListeners;
       let isDragging = false;
@@ -86,7 +80,6 @@ export default defineContentScript({
             timerX = event.clientX - offsetX;
             timerY = event.clientY - offsetY;
 
-            // Reset position styles to allow free dragging
             contentRoot.style.top = "";
             contentRoot.style.bottom = "";
             contentRoot.style.left = "";

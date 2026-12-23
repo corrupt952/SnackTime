@@ -62,12 +62,11 @@ describe("timerService", () => {
       const now = new Date("2024-01-24T10:00:00");
       vi.setSystemTime(now);
 
-      await timerService.start(null, "10:05"); // 5 minutes later
-
+      await timerService.start(null, "10:05");
       expect(History.add).toHaveBeenCalledWith(expect.any(Duration));
       expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(1, {
         type: "timer-started",
-        duration: 300, // 5 minutes = 300 seconds
+        duration: 300,
       });
 
       vi.useRealTimers();
@@ -131,8 +130,6 @@ describe("timerService", () => {
     });
 
     it("should fall through to prompt when target time is empty string", async () => {
-      // Empty string is falsy, so targetTime check is skipped and it goes to prompt path.
-      // With prompt not returning a valid number, the timer should not start.
       global.prompt = vi.fn().mockReturnValue(null);
       await timerService.start(null, "");
 
@@ -173,8 +170,6 @@ describe("timerService", () => {
       mockedChrome.tabs.sendMessage.mockRejectedValueOnce(new Error("Could not establish connection"));
       const duration = new Duration(300);
 
-      // The function does not await sendMessage, so it should not throw.
-      // However, it still calls History.add and window.close before sendMessage rejects.
       await timerService.start(duration);
 
       expect(History.add).toHaveBeenCalledWith(duration);
@@ -186,7 +181,7 @@ describe("timerService", () => {
     });
 
     it("should start timer with a very large duration value", async () => {
-      const duration = new Duration(86400); // 24 hours in seconds
+      const duration = new Duration(86400);
       await timerService.start(duration);
 
       expect(History.add).toHaveBeenCalledWith(duration);
@@ -238,8 +233,6 @@ describe("timerService", () => {
       const now = new Date("2024-01-24T10:00:00");
       vi.setSystemTime(now);
 
-      // 09:00 is in the past relative to 10:00, so TargetTime wraps to next day
-      // next day 09:00 minus today 10:00 = 23 hours = 82800 seconds
       await timerService.start(null, "09:00");
 
       expect(History.add).toHaveBeenCalledWith(expect.any(Duration));

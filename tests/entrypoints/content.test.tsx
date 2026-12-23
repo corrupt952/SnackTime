@@ -3,7 +3,6 @@ import { NotificationType } from "@/types/enums/NotificationType";
 import { ColorScheme } from "@/lib/color-scheme";
 import type { ExtensionSettings } from "@/domain/settings/models/settings";
 
-// vi.hoisted runs before all vi.mock calls and imports
 const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } = vi.hoisted(() => {
   const capturedMainRef = { current: null as (() => void) | null };
   (globalThis as any).defineContentScript = (config: { main: () => void }) => {
@@ -11,7 +10,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     return config;
   };
 
-  // Create mock shadow container
   const mockShadowContainer = {
     id: "",
     style: {} as Record<string, string>,
@@ -30,7 +28,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     },
   };
 
-  // Create mock shadow root
   const mockShadowRoot = {
     appendChild: vi.fn(),
     getElementById(id: string) {
@@ -38,7 +35,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     },
   };
 
-  // Create mock content root element
   const mockContentRoot = {
     id: "",
     tagName: "DIV",
@@ -61,7 +57,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     remove: vi.fn(),
   };
 
-  // Mock document
   const mockDocument = {
     createElement: vi.fn().mockImplementation((tag: string) => {
       if (tag === "div") {
@@ -133,7 +128,6 @@ import { changeLanguage } from "@/i18n/config";
 import { getEffectiveColorScheme } from "@/lib/color-scheme";
 import { render } from "preact";
 
-// Import triggers defineContentScript and captures main
 import "../../entrypoints/content";
 
 const defaultSettings: ExtensionSettings = {
@@ -161,7 +155,6 @@ describe("content script", () => {
   beforeEach(() => {
     vi.resetAllMocks();
 
-    // Set up chrome.runtime.onMessage.addListener to capture the listener
     addListenerMock = vi.fn();
     (globalThis as any).chrome = {
       ...(globalThis as any).chrome,
@@ -172,7 +165,6 @@ describe("content script", () => {
       },
     };
 
-    // Reset mock states
     mockContentRoot.id = "";
     mockContentRoot.style = {} as Record<string, string>;
     mockContentRoot._children = [];
@@ -190,7 +182,6 @@ describe("content script", () => {
     (document.body as any).append = vi.fn();
     (document.body as any).contains = vi.fn().mockReturnValue(true);
 
-    // Track createElement calls: first returns contentRoot, second returns shadowContainer
     createElementCalls = [];
     (document.createElement as Mock).mockImplementation((tag: string) => {
       createElementCalls.push(tag);
@@ -200,16 +191,13 @@ describe("content script", () => {
       return mockShadowContainer;
     });
 
-    // Clear document listeners
     (document as any)._listeners = {};
 
-    // Default mock return values
     (Settings.get as Mock).mockResolvedValue({ ...defaultSettings });
     (getEffectiveColorScheme as Mock).mockReturnValue("dark");
 
     mockSendResponse = vi.fn();
 
-    // Execute main to register the listener
     capturedMainRef.current!();
     messageListener = addListenerMock.mock.calls[0][0];
   });
@@ -402,9 +390,7 @@ describe("content script", () => {
       (Settings.get as Mock).mockResolvedValue({ ...defaultSettings, timerPosition });
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      // The mousedown listener is registered on contentRoot via addEventListener
       const mousedownHandler = mockContentRoot._listeners.mousedown?.[0];
-      // mousemove and mouseup are registered on document via addEventListener
       const mousemoveHandler = (document as any)._listeners.mousemove?.[0];
       const mouseupHandler = (document as any)._listeners.mouseup?.[0];
 
@@ -466,7 +452,6 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // First move
       mousemoveHandler({
         clientX: 100,
         clientY: 100,
@@ -476,7 +461,6 @@ describe("content script", () => {
       expect(mockContentRoot.style.left).toBe("95px");
       expect(mockContentRoot.style.top).toBe("95px");
 
-      // Second move
       mousemoveHandler({
         clientX: 300,
         clientY: 250,
@@ -511,7 +495,6 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // Move after release should not change position
       mousemoveHandler({
         clientX: 500,
         clientY: 500,
@@ -566,7 +549,6 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // Position should remain at the initial top-right setting
       expect(mockContentRoot.style.top).toBe("10px");
       expect(mockContentRoot.style.right).toBe("10px");
     });
