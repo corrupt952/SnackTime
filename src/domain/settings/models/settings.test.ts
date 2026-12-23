@@ -51,6 +51,18 @@ describe("Settings", () => {
       expect(await Settings.get()).toEqual(otherSettings);
     });
 
+    it.each([
+      ["Simple", "Simple"],
+      ["Piano", "Piano"],
+      ["Vibraphone", "Vibraphone"],
+      ["SteelDrums", "SteelDrums"],
+      ["Unknown", "Simple"],
+    ])("returns the stored sound %s as %s", async (alarmSound, expected) => {
+      installStorage({ alarmSound });
+
+      expect((await Settings.get()).alarmSound).toBe(expected);
+    });
+
     it("returns the default values when the storage fails", async () => {
       mockedChrome.storage.sync.get.mockRejectedValue(new Error("Storage error"));
 

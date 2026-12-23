@@ -70,6 +70,7 @@ describe("RadioCard", () => {
     const radio = container.find("input");
 
     expect(container.find("label").htmlFor).toBe("piano");
+    expect(radio.getAttribute("type")).toBe("radio");
     expect(radio.id).toBe("piano");
     expect(radio.getAttribute("name")).toBe("sound");
     expect(radio.checked).toBe(false);
@@ -142,6 +143,18 @@ describe("VolumeControl", () => {
 
     await slider.change();
     expect(props.onCommit).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it("moves from 0 to 100 in steps of 1", async () => {
+    const { container } = await mount(<VolumeControl {...props} />);
+    const slider = container.find("input");
+
+    expect(["type", "min", "max", "step"].map((name) => String(slider.getAttribute(name)))).toEqual([
+      "range",
+      "0",
+      "100",
+      "1",
+    ]);
   });
 
   it("can be disabled", async () => {

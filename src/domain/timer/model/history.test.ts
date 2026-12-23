@@ -138,6 +138,24 @@ describe("History", () => {
       });
     });
 
+    it.each([
+      [[600, 300], 300, [300, 600]],
+      [[1500, 1200, 900], 1200, [1200, 1500, 900]],
+      [[600], 600, [600]],
+      [[600, 300, 600], 600, [600, 300]],
+      [[600, 300], 900, [900, 600, 300]],
+    ])("should turn %j into a list without duplicates when %i is added", async (existing, added, expected) => {
+      const createdAt = "2024-01-01T00:00:00.000Z";
+      const history = JSON.stringify(existing.map((value) => ({ duration: { value }, createdAt })));
+      vi.spyOn(chrome.storage.sync, "get").mockImplementation(() => Promise.resolve({ history }));
+      const setStorage = vi.spyOn(chrome.storage.sync, "set");
+
+      await History.add(new Duration(added));
+
+      const saved = JSON.parse((setStorage.mock.calls[0]![0] as { history: string }).history);
+      expect(saved.map((item: { duration: { value: number } }) => item.duration.value)).toEqual(expected);
+    });
+
     it("should limit history size to maximum items", async () => {
       const now = new Date("2024-01-01T00:00:00.000Z");
       const existingData = [

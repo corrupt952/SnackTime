@@ -243,9 +243,27 @@ describe("content script", () => {
     it("should create a div with id 'snack-time-root' and append it to body", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      expect(document.createElement).toHaveBeenCalledWith("div");
+      expect(createElementCalls).toEqual(["div", "div"]);
       expect(mockContentRoot.id).toBe("snack-time-root");
       expect((document.body as any).append).toHaveBeenCalledWith(mockContentRoot);
+    });
+  });
+
+  describe("position", () => {
+    it.each([
+      ["top-left", { top: "10px", left: "10px" }],
+      ["top-right", { top: "10px", right: "10px" }],
+      ["bottom-left", { bottom: "10px", left: "10px" }],
+      ["bottom-right", { bottom: "10px", right: "10px" }],
+      ["center", { top: "50%", left: "50%", transform: "translate(-50%, -50%)" }],
+      ["unknown", { top: "10px", right: "10px" }],
+    ])("sets nothing but the edges of %s", async (timerPosition, expected) => {
+      (Settings.get as Mock).mockResolvedValue({ ...defaultSettings, timerPosition });
+
+      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
+
+      const { top, right, bottom, left, transform } = mockContentRoot.style;
+      expect({ top, right, bottom, left, transform }).toEqual(expected);
     });
   });
 
@@ -396,6 +414,26 @@ describe("content script", () => {
 
       return { mousedownHandler, mousemoveHandler, mouseupHandler };
     }
+
+    it("should keep the page from reacting only while the timer is dragged", async () => {
+      const { mousedownHandler, mousemoveHandler, mouseupHandler } = await setupDragTest();
+      const isKeptFromPage = (handler: (event: object) => void, target?: object) => {
+        const event = { target, offsetX: 0, offsetY: 0, stopPropagation: vi.fn(), preventDefault: vi.fn() };
+        handler(event);
+        return [event.stopPropagation.mock.calls.length, event.preventDefault.mock.calls.length];
+      };
+
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mousedownHandler, { tagName: "BUTTON" })).toEqual([0, 0]);
+
+      expect(isKeptFromPage(mousedownHandler, mockContentRoot)).toEqual([1, 1]);
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([1, 1]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([1, 1]);
+
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([0, 0]);
+    });
 
     it("should start dragging on mousedown on contentRoot", async () => {
       const { mousedownHandler, mousemoveHandler } = await setupDragTest();

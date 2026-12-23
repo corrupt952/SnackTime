@@ -85,6 +85,13 @@ describe("Popup", () => {
       await container.button("⚡Custom").click();
     });
 
+    it("accepts seconds", () => {
+      const input = container.find(".modal input");
+
+      expect(input.getAttribute("type")).toBe("time");
+      expect(Number(input.getAttribute("step"))).toBe(1);
+    });
+
     it("starts with five minutes", async () => {
       expect(container.find(".modal input").value).toBe("00:05:00");
 
@@ -152,6 +159,14 @@ describe("Popup", () => {
       await openAt(now);
 
       expect(container.find(".modal input").value).toBe(expected);
+    });
+
+    it("accepts whole minutes only", async () => {
+      await openAt("2026-01-01T10:00:00");
+      const input = container.find(".modal input");
+
+      expect(input.getAttribute("type")).toBe("time");
+      expect(Number(input.getAttribute("step"))).toBe(60);
     });
 
     it("starts a timer until the entered time", async () => {

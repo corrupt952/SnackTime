@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Options from "../../../entrypoints/options/Options";
+import { t } from "@/i18n/config";
 import { FakeElement, installDom, mount, run } from "@/test/dom";
 import { mockedChrome } from "@/test/setup";
 import { installStorage } from "@/test/storage";
@@ -64,6 +65,31 @@ describe("Options", () => {
     expect(container.find("#position-bottom-left").getAttribute("aria-pressed")).toBe("true");
     expect(presetValues()).toEqual([7, 14, 21, 28]);
     expect(mockedChrome.storage.sync.set).not.toHaveBeenCalled();
+  });
+
+  it("groups the choices so that only one of each can be selected", async () => {
+    await open();
+
+    expect(
+      container
+        .findAll(".choices")
+        .filter((group) => group.getAttribute("role") === "radiogroup")
+        .map((group) => ({
+          label: group.getAttribute("aria-label"),
+          names: [...new Set(group.findAll("input").map((input) => input.getAttribute("name")))],
+        })),
+    ).toEqual([
+      { label: "Language", names: ["language"] },
+      { label: "Notification Type", names: ["notification-type"] },
+      { label: "Alarm Sound", names: ["alarm-sound"] },
+    ]);
+  });
+
+  it("explains the system language and names the others in their own language", async () => {
+    await open();
+
+    const notes = container.findAll("#general .choices--3 .note").map((note) => note.textContent);
+    expect(notes).toEqual([t("language.systemDescription"), "English", "日本語"]);
   });
 
   it("shows the version of the installed extension", async () => {
@@ -284,6 +310,14 @@ describe("Options", () => {
       await presetInputs()[0]!.change();
       expect(presetValues()).toEqual([expected, 3, 5, 10]);
       expect(stored).toMatchObject({ presetTimers: minutes(expected, 3, 5, 10) });
+    });
+
+    it("uses number inputs from 0 to 999", async () => {
+      await open();
+
+      for (const input of presetInputs()) {
+        expect(["type", "min", "max"].map((name) => input.getAttribute(name))).toEqual(["number", "0", "999"]);
+      }
     });
 
     it("saves once when the arrow key is held down", async () => {

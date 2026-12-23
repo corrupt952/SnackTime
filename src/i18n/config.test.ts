@@ -136,11 +136,17 @@ describe("i18n/config", () => {
     });
 
     it("stops listening after it is removed", async () => {
+      const add = vi.spyOn(Set.prototype, "add");
       const { container, unmount } = await mount(h(Label, null));
+      const index = add.mock.calls.findIndex(([value]) => typeof value === "function");
+      const listeners = add.mock.contexts[index] as Set<unknown>;
+      add.mockRestore();
+      expect(listeners.size).toBe(1);
 
       await unmount();
       await act(async () => changeLanguage("ja"));
 
+      expect(listeners.size).toBe(0);
       expect(container.textContent).toBe("");
     });
   });
