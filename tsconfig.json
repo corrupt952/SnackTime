@@ -13,8 +13,6 @@
     ".output",
     "e2e",
     "tests",
-    "**/*.stories.tsx",
-    "**/*.stories.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]
