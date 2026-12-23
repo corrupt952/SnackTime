@@ -105,6 +105,12 @@ describe("Popup", () => {
       expect(timerService.start).toHaveBeenCalledExactlyOnceWith(new Duration(seconds));
     });
 
+    it.each(["", "00:00", "00:00:00"])("cannot be set to %j", async (time) => {
+      await container.find(".modal input").input(time);
+
+      expect(container.button("Set").disabled).toBe(true);
+    });
+
     it("can be set again after the input was empty", async () => {
       await container.find(".modal input").input("");
       await container.find(".modal input").input("00:00:10");

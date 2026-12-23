@@ -19,7 +19,7 @@ export const CustomDurationModal = ({ onClose, onSubmit }: CustomDurationModalPr
     <Modal
       title={t("modal.customDuration.title")}
       description={t("modal.customDuration.description")}
-      canSubmit={time !== ""}
+      canSubmit={totalSeconds > 0}
       onClose={onClose}
       onSubmit={() => onSubmit(new Duration(totalSeconds))}
     >
