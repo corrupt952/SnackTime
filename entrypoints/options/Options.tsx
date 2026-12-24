@@ -31,6 +31,7 @@ const alarmSounds: AlarmSound[] = ["Simple", "Piano", "Vibraphone", "SteelDrums"
 
 const Options = () => {
   const { t } = useTranslation();
+  const { version, version_name: versionName = version } = chrome.runtime.getManifest();
   const [settings, setSettings] = useState<ExtensionSettings>({
     ...Settings.defaultSettings,
     colorScheme: ColorScheme.System,
@@ -210,7 +211,7 @@ const Options = () => {
               <div>
                 <h3 className="about__name">{t("common.appName")}</h3>
                 <p className="text">
-                  {t("options.about.version")} {chrome.runtime.getManifest().version_name}
+                  {t("options.about.version")} {versionName}
                 </p>
               </div>
             </div>
