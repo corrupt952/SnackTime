@@ -10,7 +10,7 @@ export default defineConfig({
   srcDir: "src",
   entrypointsDir: "../entrypoints",
   manifest: {
-    permissions: ["activeTab", "scripting", "storage"],
+    permissions: ["storage"],
     default_locale: "en",
     name: "__MSG_extName__",
     description: "__MSG_extDescription__",
