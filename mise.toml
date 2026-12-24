@@ -2,4 +2,4 @@ min_version = "2026.7.12"
 
 [tools]
 node = "26.15.1"
-pnpm = "12.29.0"
+pnpm = "12.30.0"
