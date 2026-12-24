@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-24
+
+### Changed
+
+- Replaced React, Tailwind CSS, Radix UI, lucide-react and i18next with Preact, plain CSS and small built-in modules; the script added to each page shrinks from about 397 kB to 40 kB
+- Each setting is stored on its own; settings saved by earlier versions are kept
+- The timer updates once per second instead of 20 times
+- Releases require a tag on `main` that passed CI
+
+### Removed
+
+- "Apply to this page" theme switch, which had no effect
+- Storybook
+
+### Fixed
+
+- Settings changed right before the page closes, or at the same time as another setting, are no longer lost
+- The last volume or preset is saved after dragging the slider or holding an arrow key
+- A finished timer can be started again
+- The alarm stops when the timer is muted or reset, and no longer rings afterwards if the sound was still loading
+- The sound preview plays the selected sound when the selection changes while another sound is loading
+- An end time on the next day is correct when daylight saving time changes overnight
+- A custom duration of 00:00:00 can no longer be set
+- Closing a timer removes everything it added to the page
+- Icons and selection marks are visible in every theme
+- The options page shows the installed version
+
 ## [2026.04.2] - 2026-04-08
 
 ### Changed
