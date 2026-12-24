@@ -92,10 +92,14 @@ describe("Options", () => {
     expect(notes).toEqual([t("language.systemDescription"), "English", "日本語"]);
   });
 
-  it("shows the version of the installed extension", async () => {
+  it.each([
+    [{ version: "2099.1.2", version_name: "2099.01.2" }, "Version 2099.01.2"],
+    [{ version: "2099.12.1" }, "Version 2099.12.1"],
+  ])("shows the version of the manifest %j", async (manifest, expected) => {
+    Object.assign(chrome, { runtime: { getManifest: () => manifest } });
     await open();
 
-    expect(container.find(".about__app .text").textContent).toBe("Version 2099.01.2");
+    expect(container.find(".about__app .text").textContent).toBe(expected);
   });
 
   it("links every section in the sidebar", async () => {
