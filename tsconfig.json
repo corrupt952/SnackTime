@@ -3,6 +3,7 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
+    "jsxImportSource": "preact",
     "paths": {
       "@/*": ["./src/*"]
     },
@@ -13,8 +14,6 @@
     ".output",
     "e2e",
     "tests",
-    "**/*.stories.tsx",
-    "**/*.stories.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]

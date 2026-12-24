@@ -1,239 +1,179 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type ExtensionSettings, Settings } from "./settings";
 import { NotificationType } from "@/types/enums/NotificationType";
 import { ColorScheme } from "@/lib/color-scheme";
+import { mockedChrome } from "@/test/setup";
+import { installStorage } from "@/test/storage";
+
+const defaultSettings: ExtensionSettings = {
+  language: "system",
+  notificationType: NotificationType.Alarm,
+  colorScheme: ColorScheme.Dark,
+  alarmSound: "Simple",
+  volume: 0.5,
+  timerPosition: "top-right",
+  presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
+};
+
+const otherSettings: ExtensionSettings = {
+  language: "ja",
+  notificationType: NotificationType.None,
+  colorScheme: ColorScheme.Light,
+  alarmSound: "Piano",
+  volume: 0.8,
+  timerPosition: "bottom-left",
+  presetTimers: [{ minutes: 25 }, { minutes: 5 }, { minutes: 15 }, { minutes: 30 }],
+};
 
 describe("Settings", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.resetAllMocks();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
   describe("get", () => {
-    it("should return default values when storage is empty", async () => {
-      vi.spyOn(chrome.storage.sync, "get").mockImplementation(() => Promise.resolve({ settings: null }));
+    it("returns the default values when nothing is stored", async () => {
+      installStorage();
 
-      const settings = await Settings.get();
-      expect(settings).toEqual({
-        language: "system",
-        notificationType: NotificationType.Alarm,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.5,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
+      expect(await Settings.get()).toEqual(defaultSettings);
     });
 
-    it("should merge with default values when storage has partial settings", async () => {
-      vi.spyOn(chrome.storage.sync, "get").mockImplementation(() =>
-        Promise.resolve({
-          settings: {
-            colorScheme: ColorScheme.Light,
-            volume: 0.5,
-          },
-        }),
-      );
+    it("fills up missing settings with the default values", async () => {
+      installStorage({ colorScheme: ColorScheme.Light, volume: 0 });
 
-      const settings = await Settings.get();
-      expect(settings).toEqual({
-        language: "system",
-        notificationType: NotificationType.Alarm,
-        colorScheme: ColorScheme.Light,
-        alarmSound: "Simple",
-        volume: 0.5,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
+      expect(await Settings.get()).toEqual({ ...defaultSettings, colorScheme: ColorScheme.Light, volume: 0 });
     });
 
-    it("should return all stored settings when storage is complete", async () => {
-      const fullSettings = {
-        language: "ja" as const,
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Light,
-        alarmSound: "Piano" as const,
-        volume: 0.8,
-        applyThemeToSettings: true,
-        timerPosition: "bottom-left" as const,
-        presetTimers: [{ minutes: 25 }, { minutes: 5 }, { minutes: 15 }, { minutes: 30 }],
-      };
-      vi.spyOn(chrome.storage.sync, "get").mockImplementation(() =>
-        Promise.resolve({
-          settings: fullSettings,
-        }),
-      );
+    it("returns every stored setting and nothing else", async () => {
+      installStorage({ ...otherSettings, history: "[]" });
 
-      const settings = await Settings.get();
-      expect(settings).toEqual(fullSettings);
+      expect(await Settings.get()).toEqual(otherSettings);
     });
 
-    it("should handle storage error and return default values", async () => {
-      vi.spyOn(chrome.storage.sync, "get").mockRejectedValue(new Error("Storage error"));
-      const settings = await Settings.get();
-      expect(settings).toEqual({
-        language: "system",
-        notificationType: NotificationType.Alarm,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.5,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
+    it.each([
+      ["Simple", "Simple"],
+      ["Piano", "Piano"],
+      ["Vibraphone", "Vibraphone"],
+      ["SteelDrums", "SteelDrums"],
+      ["Unknown", "Simple"],
+    ])("returns the stored sound %s as %s", async (alarmSound, expected) => {
+      installStorage({ alarmSound });
+
+      expect((await Settings.get()).alarmSound).toBe(expected);
+    });
+
+    it("returns the default values when the storage fails", async () => {
+      mockedChrome.storage.sync.get.mockRejectedValue(new Error("Storage error"));
+
+      expect(await Settings.get()).toEqual(defaultSettings);
+      expect(console.warn).toHaveBeenCalled();
+    });
+
+    it.each([
+      ["keeps the limits 1 and 999", [1, 999, 5, 10], [1, 999, 5, 10]],
+      ["replaces values outside the limits", [0, -1, 1000, 10], [10, 5, 5, 5]],
+      ["fills up missing timers", [], [5, 5, 5, 5]],
+      ["drops the fifth timer", [1, 2, 3, 4, 6], [1, 2, 3, 4]],
+    ])("%s of the preset timers", async (_, input, expected) => {
+      installStorage({ presetTimers: input.map((minutes) => ({ minutes })) });
+
+      expect((await Settings.get()).presetTimers).toEqual(expected.map((minutes) => ({ minutes })));
+    });
+  });
+
+  describe("settings saved by versions up to 2026.04.2", () => {
+    it("are still used", async () => {
+      installStorage({ settings: otherSettings });
+
+      expect(await Settings.get()).toEqual(otherSettings);
+    });
+
+    it("are corrected and filled up with the default values", async () => {
+      installStorage({ settings: { volume: 5, alarmSound: "Removed" } });
+
+      expect(await Settings.get()).toEqual({ ...defaultSettings, volume: 1 });
+    });
+
+    it("give way to newer changes", async () => {
+      installStorage({ settings: otherSettings });
+
+      await Settings.set({ volume: 0.1 });
+
+      expect(await Settings.get()).toEqual({ ...otherSettings, volume: 0.1 });
+    });
+
+    it("may be empty", async () => {
+      installStorage({ settings: null });
+
+      expect(await Settings.get()).toEqual(defaultSettings);
     });
   });
 
   describe("set", () => {
-    it("should merge and save new settings with existing ones", async () => {
-      const getCurrentSettings = vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      const setStorage = vi.spyOn(chrome.storage.sync, "set");
+    it("hands the change to the browser at once, before the page can be closed", () => {
+      installStorage(otherSettings);
 
-      await Settings.set({ volume: 0.8, colorScheme: ColorScheme.Light });
+      Settings.set({ volume: 0.3 });
 
-      expect(getCurrentSettings).toHaveBeenCalled();
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: {
-          language: "system",
-          notificationType: NotificationType.None,
-          colorScheme: ColorScheme.Light,
-          alarmSound: "Simple",
-          volume: 0.8,
-          applyThemeToSettings: false,
-          timerPosition: "top-right",
-          presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-        },
-      });
+      expect(mockedChrome.storage.sync.set).toHaveBeenCalledExactlyOnceWith({ volume: 0.3 });
     });
 
-    it("should not modify settings when empty object is provided", async () => {
-      const getCurrentSettings = vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      const setStorage = vi.spyOn(chrome.storage.sync, "set");
+    it("keeps every change when different settings are saved at once", async () => {
+      installStorage(defaultSettings);
 
-      await Settings.set({});
+      await Promise.all([
+        Settings.set({ volume: 0.8 }),
+        Settings.set({ language: "ja" }),
+        Settings.set({ timerPosition: "center" }),
+      ]);
 
-      expect(getCurrentSettings).toHaveBeenCalled();
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: {
-          language: "system",
-          notificationType: NotificationType.None,
-          colorScheme: ColorScheme.Dark,
-          alarmSound: "Simple",
-          volume: 0.1,
-          applyThemeToSettings: false,
-          timerPosition: "top-right",
-          presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-        },
-      });
-    });
-
-    it("should update all settings when full object is provided", async () => {
-      const getCurrentSettings = vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      const setStorage = vi.spyOn(chrome.storage.sync, "set");
-
-      const newSettings: ExtensionSettings = {
-        language: "ja",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Light,
-        alarmSound: "Piano",
+      expect(await Settings.get()).toEqual({
+        ...defaultSettings,
         volume: 0.8,
-        applyThemeToSettings: true,
+        language: "ja",
         timerPosition: "center",
-        presetTimers: [{ minutes: 25 }, { minutes: 5 }, { minutes: 15 }, { minutes: 30 }],
-      };
-      await Settings.set(newSettings);
-
-      expect(getCurrentSettings).toHaveBeenCalled();
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: newSettings,
       });
     });
 
-    it("should normalize volume to be between 0 and 1", async () => {
-      const getCurrentSettings = vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      const setStorage = vi.spyOn(chrome.storage.sync, "set");
+    it("saves every setting", async () => {
+      installStorage();
 
-      await Settings.set({ volume: -0.5 });
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: expect.objectContaining({ volume: 0 }),
-      });
+      await Settings.set(otherSettings);
 
-      await Settings.set({ volume: 1.5 });
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: expect.objectContaining({ volume: 1 }),
-      });
+      expect(await Settings.get()).toEqual(otherSettings);
     });
 
-    it("should normalize invalid alarm sound to Simple", async () => {
-      const getCurrentSettings = vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      const setStorage = vi.spyOn(chrome.storage.sync, "set");
+    it.each([
+      [-0.5, 0],
+      [0, 0],
+      [1, 1],
+      [1.5, 1],
+    ])("saves the volume %f as %f", async (volume, expected) => {
+      const stored = installStorage();
 
-      await Settings.set({ alarmSound: "Invalid" as any });
-      expect(setStorage).toHaveBeenCalledWith({
-        settings: expect.objectContaining({ alarmSound: "Simple" }),
-      });
+      await Settings.set({ volume });
+
+      expect(stored).toEqual({ volume: expected });
     });
 
-    it("should handle storage error silently", async () => {
-      vi.spyOn(Settings, "get").mockResolvedValue({
-        language: "system",
-        notificationType: NotificationType.None,
-        colorScheme: ColorScheme.Dark,
-        alarmSound: "Simple",
-        volume: 0.1,
-        applyThemeToSettings: false,
-        timerPosition: "top-right",
-        presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
-      });
-      vi.spyOn(chrome.storage.sync, "set").mockRejectedValue(new Error("Storage error"));
+    it("saves an unknown alarm sound as Simple", async () => {
+      const stored = installStorage();
 
-      await expect(Settings.set({ volume: 0.5 })).resolves.not.toThrow();
+      await Settings.set({ alarmSound: "Unknown" as never });
+
+      expect(stored).toEqual({ alarmSound: "Simple" });
+    });
+
+    it("does not throw when the storage fails, and saves the next change", async () => {
+      const stored = installStorage();
+      mockedChrome.storage.sync.set.mockRejectedValueOnce(new Error("Storage error"));
+
+      await expect(Settings.set({ volume: 0.8 })).resolves.toBeUndefined();
+      await Settings.set({ language: "ja" });
+
+      expect(console.warn).toHaveBeenCalledTimes(1);
+      expect(stored).toEqual({ language: "ja" });
     });
   });
 });

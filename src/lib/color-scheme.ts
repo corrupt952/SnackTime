@@ -7,15 +7,15 @@ import {
   Flower,
   MoonStar,
   Flower2,
-  Sparkles,
   Circle,
   Fish,
   Sunset,
   PenTool,
   Film,
   CloudRain,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
+import type { TranslationKey } from "@/i18n/config";
 
 export enum ColorScheme {
   System = "system",
@@ -25,7 +25,6 @@ export enum ColorScheme {
   Mint = "mint",
   Rose = "rose",
   Lavender = "lavender",
-  // 静寂 (Seijaku) themes
   NightSky = "nightsky",
   DeepSea = "deepsea",
   Twilight = "twilight",
@@ -37,8 +36,8 @@ export enum ColorScheme {
 export type ThemeCategory = "basic" | "seijaku";
 
 export interface ThemeCategoryMetadata {
-  labelKey: string;
-  icon: LucideIcon;
+  labelKey: TranslationKey;
+  icon: Icon;
 }
 
 export const themeCategories: Record<ThemeCategory, ThemeCategoryMetadata> = {
@@ -49,7 +48,7 @@ export const themeCategories: Record<ThemeCategory, ThemeCategoryMetadata> = {
 export const themeCategoryOrder: ThemeCategory[] = ["basic", "seijaku"];
 
 interface ColorSchemeMetadata {
-  icon: LucideIcon;
+  icon: Icon;
   category: ThemeCategory;
 }
 
@@ -61,7 +60,6 @@ export const colorSchemeMetadata: Record<ColorScheme, ColorSchemeMetadata> = {
   [ColorScheme.Mint]: { icon: Leaf, category: "basic" },
   [ColorScheme.Rose]: { icon: Flower, category: "basic" },
   [ColorScheme.Lavender]: { icon: Flower2, category: "basic" },
-  // 静寂 (Seijaku) themes
   [ColorScheme.NightSky]: { icon: MoonStar, category: "seijaku" },
   [ColorScheme.DeepSea]: { icon: Fish, category: "seijaku" },
   [ColorScheme.Twilight]: { icon: Sunset, category: "seijaku" },
@@ -76,13 +74,6 @@ export const getThemesByCategory = (category: ThemeCategory): ColorScheme[] => {
     .map(([scheme]) => scheme as ColorScheme);
 };
 
-export const getColorSchemeIcon = (scheme: ColorScheme): LucideIcon => {
-  return colorSchemeMetadata[scheme]?.icon ?? Sparkles;
-};
-
-/**
- * System設定の場合はOSのダークモード設定を判定して実際のテーマを返す
- */
 export const getEffectiveColorScheme = (colorScheme: ColorScheme | null | undefined): ColorScheme => {
   if (colorScheme === ColorScheme.System || !colorScheme) {
     const isDarkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -91,17 +82,11 @@ export const getEffectiveColorScheme = (colorScheme: ColorScheme | null | undefi
   return colorScheme;
 };
 
-/**
- * 要素にColorSchemeクラスを適用する
- */
 export const applyColorSchemeClass = (element: HTMLElement, colorScheme: ColorScheme | null | undefined): void => {
-  // 既存のテーマクラスを削除
   Object.values(ColorScheme).forEach((scheme) => {
     element.classList.remove(scheme);
   });
-  element.classList.remove("dark", "light");
 
-  // 新しいテーマクラスを追加
   const effective = getEffectiveColorScheme(colorScheme);
   element.classList.add(effective);
 };

@@ -3,7 +3,6 @@ import { NotificationType } from "@/types/enums/NotificationType";
 import { ColorScheme } from "@/lib/color-scheme";
 import type { ExtensionSettings } from "@/domain/settings/models/settings";
 
-// vi.hoisted runs before all vi.mock calls and imports
 const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } = vi.hoisted(() => {
   const capturedMainRef = { current: null as (() => void) | null };
   (globalThis as any).defineContentScript = (config: { main: () => void }) => {
@@ -11,7 +10,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     return config;
   };
 
-  // Create mock shadow container
   const mockShadowContainer = {
     id: "",
     style: {} as Record<string, string>,
@@ -30,7 +28,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     },
   };
 
-  // Create mock shadow root
   const mockShadowRoot = {
     appendChild: vi.fn(),
     getElementById(id: string) {
@@ -38,7 +35,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     },
   };
 
-  // Create mock content root element
   const mockContentRoot = {
     id: "",
     tagName: "DIV",
@@ -61,7 +57,6 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
     remove: vi.fn(),
   };
 
-  // Mock document
   const mockDocument = {
     createElement: vi.fn().mockImplementation((tag: string) => {
       if (tag === "div") {
@@ -75,9 +70,12 @@ const { capturedMainRef, mockShadowRoot, mockShadowContainer, mockContentRoot } 
       innerHTML: "",
     },
     _listeners: {} as Record<string, Function[]>,
-    addEventListener(event: string, handler: Function) {
+    addEventListener(event: string, handler: Function, options?: AddEventListenerOptions) {
       if (!this._listeners[event]) this._listeners[event] = [];
       this._listeners[event].push(handler);
+      options?.signal?.addEventListener("abort", () => {
+        this._listeners[event] = this._listeners[event].filter((listener) => listener !== handler);
+      });
     },
     dispatchEvent(event: { type: string }) {
       const handlers = this._listeners[event.type] || [];
@@ -111,28 +109,25 @@ vi.mock("@/i18n/config", () => ({
   changeLanguage: vi.fn(),
 }));
 
-vi.mock("@/i18n", () => ({}));
-
-vi.mock("@/styles/globals.css?inline", () => ({
+vi.mock("@/styles/timer.css?inline", () => ({
   default: ".mock-styles { color: red; }",
 }));
 
-vi.mock("react-dom/client", () => ({
-  createRoot: vi.fn().mockReturnValue({
-    render: vi.fn(),
-  }),
+vi.mock("preact", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("preact")>()),
+  render: vi.fn(),
 }));
 
-vi.mock("./content/Timer", () => ({
+vi.mock("../../entrypoints/content/Timer", () => ({
   default: () => null,
 }));
 
+import { readFileSync } from "node:fs";
 import { Settings } from "@/domain/settings/models/settings";
 import { changeLanguage } from "@/i18n/config";
 import { getEffectiveColorScheme } from "@/lib/color-scheme";
-import { createRoot } from "react-dom/client";
+import { render } from "preact";
 
-// Import triggers defineContentScript and captures main
 import "../../entrypoints/content";
 
 const defaultSettings: ExtensionSettings = {
@@ -141,7 +136,6 @@ const defaultSettings: ExtensionSettings = {
   colorScheme: ColorScheme.Dark,
   alarmSound: "Simple",
   volume: 0.1,
-  applyThemeToSettings: false,
   timerPosition: "top-right",
   presetTimers: [{ minutes: 1 }, { minutes: 3 }, { minutes: 5 }, { minutes: 10 }],
 };
@@ -156,10 +150,11 @@ describe("content script", () => {
   let addListenerMock: Mock;
   let createElementCalls: any[];
 
+  const renderedChildren = () => (render as Mock).mock.calls[0][0].props.children;
+
   beforeEach(() => {
     vi.resetAllMocks();
 
-    // Set up chrome.runtime.onMessage.addListener to capture the listener
     addListenerMock = vi.fn();
     (globalThis as any).chrome = {
       ...(globalThis as any).chrome,
@@ -170,7 +165,6 @@ describe("content script", () => {
       },
     };
 
-    // Reset mock states
     mockContentRoot.id = "";
     mockContentRoot.style = {} as Record<string, string>;
     mockContentRoot._children = [];
@@ -188,7 +182,6 @@ describe("content script", () => {
     (document.body as any).append = vi.fn();
     (document.body as any).contains = vi.fn().mockReturnValue(true);
 
-    // Track createElement calls: first returns contentRoot, second returns shadowContainer
     createElementCalls = [];
     (document.createElement as Mock).mockImplementation((tag: string) => {
       createElementCalls.push(tag);
@@ -198,17 +191,13 @@ describe("content script", () => {
       return mockShadowContainer;
     });
 
-    // Clear document listeners
     (document as any)._listeners = {};
 
-    // Default mock return values
     (Settings.get as Mock).mockResolvedValue({ ...defaultSettings });
     (getEffectiveColorScheme as Mock).mockReturnValue("dark");
-    (createRoot as Mock).mockReturnValue({ render: vi.fn() });
 
     mockSendResponse = vi.fn();
 
-    // Execute main to register the listener
     capturedMainRef.current!();
     messageListener = addListenerMock.mock.calls[0][0];
   });
@@ -254,9 +243,27 @@ describe("content script", () => {
     it("should create a div with id 'snack-time-root' and append it to body", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      expect(document.createElement).toHaveBeenCalledWith("div");
+      expect(createElementCalls).toEqual(["div", "div"]);
       expect(mockContentRoot.id).toBe("snack-time-root");
       expect((document.body as any).append).toHaveBeenCalledWith(mockContentRoot);
+    });
+  });
+
+  describe("position", () => {
+    it.each([
+      ["top-left", { top: "10px", left: "10px" }],
+      ["top-right", { top: "10px", right: "10px" }],
+      ["bottom-left", { bottom: "10px", left: "10px" }],
+      ["bottom-right", { bottom: "10px", right: "10px" }],
+      ["center", { top: "50%", left: "50%", transform: "translate(-50%, -50%)" }],
+      ["unknown", { top: "10px", right: "10px" }],
+    ])("sets nothing but the edges of %s", async (timerPosition, expected) => {
+      (Settings.get as Mock).mockResolvedValue({ ...defaultSettings, timerPosition });
+
+      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
+
+      const { top, right, bottom, left, transform } = mockContentRoot.style;
+      expect({ top, right, bottom, left, transform }).toEqual(expected);
     });
   });
 
@@ -380,30 +387,19 @@ describe("content script", () => {
     });
   });
 
-  describe("CSS variable overrides", () => {
-    it("should inject inline CSS with --spacing, --text-sm, and --text-6xl overrides", async () => {
-      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
-
-      expect(createRoot).toHaveBeenCalled();
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      expect(renderMock).toHaveBeenCalledTimes(1);
-
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const jsxString = JSON.stringify(renderedJsx);
-      expect(jsxString).toContain("--spacing: 4px");
-      expect(jsxString).toContain("--text-sm: 14px");
-      expect(jsxString).toContain("--text-6xl: 60px");
+  describe("independence from the host page's root font size", () => {
+    it.each(["base.css", "timer.css"])("should not use rem in %s", (file) => {
+      expect(readFileSync(`src/styles/${file}`, "utf8")).not.toMatch(/[\d.]rem\b/);
     });
   });
 
   describe("inline CSS injection", () => {
-    it("should inject the global styles into the rendered output", async () => {
+    it("should inject the timer styles into the rendered output", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const jsxString = JSON.stringify(renderedJsx);
-      expect(jsxString).toContain(".mock-styles { color: red; }");
+      const [style] = renderedChildren();
+      expect(style.type).toBe("style");
+      expect(style.props.children).toBe(".mock-styles { color: red; }");
     });
   });
 
@@ -412,14 +408,32 @@ describe("content script", () => {
       (Settings.get as Mock).mockResolvedValue({ ...defaultSettings, timerPosition });
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      // The mousedown listener is registered on contentRoot via addEventListener
       const mousedownHandler = mockContentRoot._listeners.mousedown?.[0];
-      // mousemove and mouseup are registered on document via addEventListener
       const mousemoveHandler = (document as any)._listeners.mousemove?.[0];
       const mouseupHandler = (document as any)._listeners.mouseup?.[0];
 
       return { mousedownHandler, mousemoveHandler, mouseupHandler };
     }
+
+    it("should keep the page from reacting only while the timer is dragged", async () => {
+      const { mousedownHandler, mousemoveHandler, mouseupHandler } = await setupDragTest();
+      const isKeptFromPage = (handler: (event: object) => void, target?: object) => {
+        const event = { target, offsetX: 0, offsetY: 0, stopPropagation: vi.fn(), preventDefault: vi.fn() };
+        handler(event);
+        return [event.stopPropagation.mock.calls.length, event.preventDefault.mock.calls.length];
+      };
+
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mousedownHandler, { tagName: "BUTTON" })).toEqual([0, 0]);
+
+      expect(isKeptFromPage(mousedownHandler, mockContentRoot)).toEqual([1, 1]);
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([1, 1]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([1, 1]);
+
+      expect(isKeptFromPage(mousemoveHandler)).toEqual([0, 0]);
+      expect(isKeptFromPage(mouseupHandler)).toEqual([0, 0]);
+    });
 
     it("should start dragging on mousedown on contentRoot", async () => {
       const { mousedownHandler, mousemoveHandler } = await setupDragTest();
@@ -476,7 +490,6 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // First move
       mousemoveHandler({
         clientX: 100,
         clientY: 100,
@@ -486,7 +499,6 @@ describe("content script", () => {
       expect(mockContentRoot.style.left).toBe("95px");
       expect(mockContentRoot.style.top).toBe("95px");
 
-      // Second move
       mousemoveHandler({
         clientX: 300,
         clientY: 250,
@@ -521,7 +533,6 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // Move after release should not change position
       mousemoveHandler({
         clientX: 500,
         clientY: 500,
@@ -576,28 +587,22 @@ describe("content script", () => {
         preventDefault: vi.fn(),
       });
 
-      // Position should remain at the initial top-right setting
       expect(mockContentRoot.style.top).toBe("10px");
       expect(mockContentRoot.style.right).toBe("10px");
     });
   });
 
-  describe("React render", () => {
-    it("should call createRoot with the shadow container", async () => {
+  describe("render", () => {
+    it("should render once into the shadow container", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      expect(createRoot).toHaveBeenCalledWith(mockShadowContainer);
+      expect(render).toHaveBeenCalledExactlyOnceWith(expect.anything(), mockShadowContainer);
     });
 
     it("should pass correct Timer props including duration from message", async () => {
       await messageListener({ duration: 600 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-
-      // Navigate JSX tree: StrictMode > [style, style, Timer]
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.initialTime).toBe(600);
       expect(typeof timerElement.props.close).toBe("function");
@@ -614,10 +619,7 @@ describe("content script", () => {
 
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.soundEnabled).toBe(false);
     });
@@ -631,10 +633,7 @@ describe("content script", () => {
 
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       expect(timerElement.props.alarmSound).toBe("Piano");
       expect(timerElement.props.volume).toBe(0.8);
@@ -643,14 +642,22 @@ describe("content script", () => {
     it("should provide a close function that removes the contentRoot from the DOM", async () => {
       await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
 
-      const renderMock = (createRoot as Mock).mock.results[0].value.render;
-      const renderedJsx = renderMock.mock.calls[0][0];
-      const strictModeChildren = renderedJsx.props.children;
-      const timerElement = strictModeChildren[2];
+      const timerElement = renderedChildren()[1];
 
       timerElement.props.close();
 
       expect(mockContentRoot.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it("should unmount the timer and remove its document listeners when closed", async () => {
+      await messageListener({ duration: 300 }, {} as chrome.runtime.MessageSender, mockSendResponse);
+      const listeners = () => Object.values((document as any)._listeners).flat();
+      expect(listeners()).toHaveLength(2);
+
+      renderedChildren()[1].props.close();
+
+      expect(listeners()).toHaveLength(0);
+      expect(render).toHaveBeenLastCalledWith(null, mockShadowContainer);
     });
   });
 });

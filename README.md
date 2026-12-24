@@ -55,7 +55,6 @@ These are the same commands CI runs.
 - Unit tests: `pnpm test`
 - E2E tests: `pnpm test:e2e` (builds first via `pretest:e2e`)
 - Build: `pnpm build`
-- Storybook: `pnpm build-storybook` (`pnpm storybook` to run it)
 
 ## Production
 

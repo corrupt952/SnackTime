@@ -1,40 +1,33 @@
-import * as React from "react";
-import { cn } from "@/lib/utils";
-import { Slider } from "@/components/ui/slider";
-import { Volume2 } from "lucide-react";
+import { Volume2 } from "@/components/icons";
+import { useDraft } from "@/lib/hooks/use-draft";
 
-export interface VolumeControlProps extends React.HTMLAttributes<HTMLDivElement> {
+interface VolumeControlProps {
   value: number;
-  onValueChange: (value: number) => void;
+  onCommit: (value: number) => void;
+  label: string;
   disabled?: boolean;
-  showIcon?: boolean;
-  showPercentage?: boolean;
 }
 
-const VolumeControl = React.forwardRef<HTMLDivElement, VolumeControlProps>(
-  ({ className, value, onValueChange, disabled = false, showIcon = true, showPercentage = true, ...props }, ref) => {
-    return (
-      <div ref={ref} className={cn("rounded-lg bg-muted/10 p-4", className)} {...props}>
-        <div className="flex items-center gap-4">
-          {showIcon && <Volume2 className="h-4 w-4 flex-shrink-0 text-muted-foreground" />}
-          <div className="flex-1">
-            <Slider
-              value={[value * 100]}
-              onValueChange={(values) => onValueChange((values[0] ?? 0) / 100)}
-              max={100}
-              step={1}
-              disabled={disabled}
-              className="[&_[role=slider]]:transition-all [&_[role=slider]]:duration-200 [&_[role=slider]:hover]:scale-110"
-            />
-          </div>
-          {showPercentage && (
-            <div className="min-w-[3rem] text-right font-mono text-sm font-medium">{Math.round(value * 100)}%</div>
-          )}
-        </div>
-      </div>
-    );
-  },
-);
-VolumeControl.displayName = "VolumeControl";
+export function VolumeControl({ value, onCommit, label, disabled = false }: VolumeControlProps) {
+  const { current, change, commitEvents } = useDraft(value, onCommit);
+  const percentage = Math.round(current * 100);
 
-export { VolumeControl };
+  return (
+    <div className="volume">
+      <Volume2 />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={percentage}
+        onInput={(event) => change(event.currentTarget.valueAsNumber / 100)}
+        {...commitEvents}
+        disabled={disabled}
+        aria-label={label}
+        style={{ "--fill": `${percentage}%` }}
+      />
+      <output>{percentage}%</output>
+    </div>
+  );
+}

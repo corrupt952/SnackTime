@@ -2,20 +2,15 @@ import { expect, Locator } from "@playwright/test";
 import { BasePage } from "./base.page";
 
 export class ContentTimerPage extends BasePage {
-  get timerRoot(): Locator {
-    return this.page.locator("#snack-time-root").first();
+  get timers(): Locator {
+    return this.page.locator("#snack-time-root");
   }
 
-  async waitForTimer(): Promise<void> {
-    await this.page.waitForSelector("#snack-time-root");
-  }
-
-  async verifyTimerVisible(): Promise<void> {
-    await expect(this.timerRoot).toBeVisible();
-  }
-
-  async verifyTimerNotVisible(): Promise<void> {
-    await expect(this.timerRoot).not.toBeVisible();
+  async verifyTimerCount(count: number): Promise<void> {
+    await expect(this.timers).toHaveCount(count);
+    for (const timer of await this.timers.all()) {
+      await expect(timer).toBeVisible();
+    }
   }
 
   async bringToFront(): Promise<void> {
@@ -23,33 +18,21 @@ export class ContentTimerPage extends BasePage {
     await client.send("Page.bringToFront");
   }
 
-  async getTimerStyles(): Promise<{
-    top?: string;
-    left?: string;
-    bottom?: string;
-    right?: string;
-    transform?: string;
-  }> {
-    return await this.timerRoot.evaluate((el) => {
-      const style = window.getComputedStyle(el);
-      return {
-        top: el.style.top || undefined,
-        left: el.style.left || undefined,
-        bottom: el.style.bottom || undefined,
-        right: el.style.right || undefined,
-        transform: el.style.transform || undefined
-      };
+  async getTimerBox() {
+    return (await this.timers.boundingBox())!;
+  }
+
+  async getViewportSize(): Promise<{ width: number; height: number }> {
+    return await this.page.evaluate(() => {
+      const { clientWidth, clientHeight } = (globalThis as any).document.documentElement;
+      return { width: clientWidth, height: clientHeight };
     });
   }
 
-  async dragTimer(deltaX: number, deltaY: number): Promise<void> {
-    await this.timerRoot.hover();
+  async dragTimerTo(x: number, y: number): Promise<void> {
+    await this.timers.hover();
     await this.page.mouse.down();
-    await this.page.mouse.move(deltaX, deltaY);
+    await this.page.mouse.move(x, y, { steps: 5 });
     await this.page.mouse.up();
-  }
-
-  async getTimerBoundingBox() {
-    return await this.timerRoot.boundingBox();
   }
 }

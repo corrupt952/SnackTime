@@ -1,18 +1,15 @@
-import { Coffee, Clock, SettingsIcon, X } from "lucide-react";
+import { Coffee, Clock, Settings as SettingsIcon } from "@/components/icons";
 import { History } from "@/domain/timer/model/history";
 import { Duration } from "@/domain/timer/value/duration";
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useEffect, useState } from "preact/hooks";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import "@/styles/globals.css";
+import "@/styles/popup.css";
 import { Settings, type PresetTimer } from "@/domain/settings/models/settings";
 import { ColorScheme, applyColorSchemeClass } from "@/lib/color-scheme";
-import { changeLanguage } from "@/i18n/config";
+import { changeLanguage, useTranslation } from "@/i18n/config";
 import { timerService } from "./services/timer";
 import { TimeInputModal } from "./components/TimeInputModal";
 import { CustomDurationModal } from "./components/CustomDurationModal";
-import { TimerListItem } from "./components/TimerListItem";
 
 const Popup = () => {
   const { t } = useTranslation();
@@ -36,58 +33,51 @@ const Popup = () => {
     applyColorSchemeClass(document.documentElement, colorScheme);
   }, [colorScheme]);
 
+  const renderTimer = (duration: Duration, index: number) => (
+    <Button key={index} variant="ghost" onClick={() => timerService.start(duration)}>
+      {duration.toFormatted()}
+    </Button>
+  );
+
   return (
-    <div className="w-[344px] relative">
-      <div className="w-full h-14 bg-primary text-primary-foreground px-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Coffee className="h-8 w-8" />
-          <span className="text-lg font-semibold">{t("common.appName")}</span>
+    <div className="popup">
+      <div className="popup__header">
+        <div className="popup__title">
+          <Coffee />
+          <span>{t("common.appName")}</span>
         </div>
         <Button
           variant="ghost"
           size="icon"
-          className="text-primary-foreground hover:text-primary-foreground/50 hover:bg-transparent"
+          className="popup__settings"
           onClick={() => chrome.runtime.openOptionsPage()}
         >
-          <SettingsIcon className="h-8 w-8" />
+          <SettingsIcon />
         </Button>
       </div>
 
-      <div className="p-3 border-b flex items-center gap-2">
-        <Button variant="outline" className="w-full flex items-center gap-2" onClick={() => setShowTimeInput(true)}>
-          <Clock className="h-4 w-4" />
-          <span>{t("popup.setEndTime")}</span>
+      <div className="popup__end-time">
+        <Button variant="outline" onClick={() => setShowTimeInput(true)}>
+          <Clock />
+          {t("popup.setEndTime")}
         </Button>
       </div>
 
-      <div className="flex">
-        <Card className="flex-1 rounded-none border-0">
-          <div className="text-center py-2 font-medium text-sm text-muted-foreground">{t("popup.presets")}</div>
-          <div className="space-y-1">
-            {presets.map((preset, index) => {
-              const duration = new Duration(preset.minutes * 60);
-              return <TimerListItem key={index} duration={duration} onStart={() => timerService.start(duration)} />;
-            })}
-            <Button variant="ghost" className="w-full justify-end" onClick={() => setShowCustomDuration(true)}>
+      <div className="popup__columns">
+        <div className="popup__column">
+          <div className="popup__heading">{t("popup.presets")}</div>
+          <div className="popup__list">
+            {presets.map((preset, index) => renderTimer(new Duration(preset.minutes * 60), index))}
+            <Button variant="ghost" onClick={() => setShowCustomDuration(true)}>
               {t("popup.custom")}
             </Button>
           </div>
-        </Card>
+        </div>
 
-        <div className="w-px bg-border" />
-
-        <Card className="flex-1 rounded-none border-0">
-          <div className="text-center py-2 font-medium text-sm text-muted-foreground">{t("popup.recent")}</div>
-          <div className="space-y-1">
-            {histories.map((history: History, index: number) => (
-              <TimerListItem
-                key={index}
-                duration={history.duration}
-                onStart={() => timerService.start(history.duration)}
-              />
-            ))}
-          </div>
-        </Card>
+        <div className="popup__column">
+          <div className="popup__heading">{t("popup.recent")}</div>
+          <div className="popup__list">{histories.map((history, index) => renderTimer(history.duration, index))}</div>
+        </div>
       </div>
 
       {showTimeInput && (

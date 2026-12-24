@@ -9,7 +9,6 @@ export class Duration {
     return this.value;
   }
 
-  // TODO: Move this method to the view layer.
   toFormatted(): string {
     const h = String(Math.floor(this.value / (60 * 60))).padStart(2, "0");
     const m = String(Math.floor((this.value % (60 * 60)) / 60)).padStart(2, "0");

@@ -3,7 +3,7 @@ import {
   ColorScheme,
   type ThemeCategory,
   getThemesByCategory,
-  getColorSchemeIcon,
+  applyColorSchemeClass,
   getEffectiveColorScheme,
   colorSchemeMetadata,
   themeCategories,
@@ -23,7 +23,8 @@ import {
   PenTool,
   Film,
   CloudRain,
-} from "lucide-react";
+} from "@/components/icons";
+import { FakeElement } from "@/test/dom";
 
 describe("color-scheme", () => {
   describe("ColorScheme enum", () => {
@@ -154,20 +155,6 @@ describe("color-scheme", () => {
     });
   });
 
-  describe("getColorSchemeIcon", () => {
-    it("should return correct icon for each color scheme", () => {
-      expect(getColorSchemeIcon(ColorScheme.System)).toBe(Monitor);
-      expect(getColorSchemeIcon(ColorScheme.Light)).toBe(Sun);
-      expect(getColorSchemeIcon(ColorScheme.Dark)).toBe(Moon);
-      expect(getColorSchemeIcon(ColorScheme.NightSky)).toBe(MoonStar);
-    });
-
-    it("should return Sparkles icon for unknown scheme", () => {
-      const icon = getColorSchemeIcon("unknown" as ColorScheme);
-      expect(icon).toBeDefined();
-    });
-  });
-
   describe("getEffectiveColorScheme", () => {
     const originalMatchMedia = window.matchMedia;
 
@@ -247,5 +234,41 @@ describe("color-scheme", () => {
     });
   });
 
-  // applyColorSchemeClass is tested via E2E tests since it requires DOM
+  describe("applyColorSchemeClass", () => {
+    const originalMatchMedia = window.matchMedia;
+    let element: FakeElement;
+
+    const apply = (scheme: ColorScheme | null) => applyColorSchemeClass(element as unknown as HTMLElement, scheme);
+
+    beforeEach(() => {
+      element = new FakeElement("html");
+      element.className = "page";
+    });
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it("should replace the previous theme and keep other classes", () => {
+      Object.values(ColorScheme)
+        .filter((scheme) => scheme !== ColorScheme.System)
+        .forEach((scheme) => {
+          apply(scheme);
+          expect(element.className).toBe(`page ${scheme}`);
+        });
+    });
+
+    it.each([
+      [ColorScheme.System, true, "dark"],
+      [ColorScheme.System, false, "light"],
+      [null, true, "dark"],
+      [null, false, "light"],
+    ])("should follow the OS when the scheme is %s and prefers dark is %s", (scheme, matches, expected) => {
+      window.matchMedia = vi.fn().mockReturnValue({ matches });
+
+      apply(scheme);
+
+      expect(element.className).toBe(`page ${expected}`);
+    });
+  });
 });

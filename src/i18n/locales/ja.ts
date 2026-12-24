@@ -47,10 +47,6 @@ export const ja = {
       title: "外観",
       colorScheme: "カラースキーム",
       preview: "プレビュー",
-      applyToSettings: {
-        label: "このページに適用",
-        description: "設定ページにも選択したテーマを使用",
-      },
     },
     notification: {
       title: "通知",
@@ -117,7 +113,7 @@ export const ja = {
       title: "カスタムプリセット",
       description: "各プリセットボタンの時間を自由に設定",
     },
-    preset: "プリセット {{number,number}}",
+    preset: "プリセット {{number}}",
     minutes: "分",
     resetToDefaults: "デフォルトに戻す",
     custom: "カスタム",

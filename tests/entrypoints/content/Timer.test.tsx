@@ -1,831 +1,561 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import Timer from "../../../entrypoints/content/Timer";
+import { changeLanguage } from "@/i18n/config";
+import { installDom, mount, type FakeElement } from "@/test/dom";
 
-// --- Extend the minimal window mock from setup.ts with timer functions ---
-
-const mockClearInterval = vi.fn();
-const mockSetInterval = vi.fn(() => 1);
-(globalThis as any).window.clearInterval = mockClearInterval;
-(globalThis as any).window.setInterval = mockSetInterval;
-
-// --- Web Audio API mocks ---
-
-const mockStop = vi.fn();
-const mockStart = vi.fn();
-const mockConnect = vi.fn();
-const mockCreateBufferSource = vi.fn(() => ({
-  buffer: null,
-  connect: mockConnect,
-  start: mockStart,
-  stop: mockStop,
-}));
-const mockGainNode = {
-  gain: { value: 0 },
-  connect: vi.fn(),
+const source = { buffer: null as unknown, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+const gainNode = { gain: { value: 0 }, connect: vi.fn() };
+const audioContext = {
+  destination: {},
+  createGain: vi.fn(),
+  createBufferSource: vi.fn(),
+  resume: vi.fn(),
+  decodeAudioData: vi.fn(),
+  close: vi.fn(),
 };
-const mockCreateGain = vi.fn(() => mockGainNode);
-const mockResume = vi.fn(() => Promise.resolve());
-const mockDecodeAudioData = vi.fn(() => Promise.resolve({ duration: 1, length: 44100 } as AudioBuffer));
+const fetchSound = vi.fn();
+const close = vi.fn();
+const audioBuffer = { duration: 1 };
 
-class MockAudioContext {
-  destination = {};
-  createBufferSource = mockCreateBufferSource;
-  createGain = mockCreateGain;
-  resume = mockResume;
-  decodeAudioData = mockDecodeAudioData;
-}
+let fakeDocument: ReturnType<typeof installDom>;
+let container: FakeElement;
+let unmount: () => Promise<void>;
 
-(globalThis as any).AudioContext = MockAudioContext;
-(globalThis as any).window.AudioContext = MockAudioContext;
-
-// --- Fetch mock ---
-
-const mockFetch = vi.fn(() =>
-  Promise.resolve({
-    arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-  }),
-);
-(globalThis as any).fetch = mockFetch;
-
-// --- chrome.runtime.getURL mock ---
-
-if (!(globalThis as any).chrome.runtime) {
-  (globalThis as any).chrome.runtime = {};
-}
-(globalThis as any).chrome.runtime.getURL = vi.fn((path: string) => `chrome-extension://test-id/${path}`);
-
-// --- document mocks for fullscreen ---
-
-(globalThis as any).document = {
-  fullscreenElement: null,
-  exitFullscreen: vi.fn(() => Promise.resolve()),
-  addEventListener: vi.fn(),
-  removeEventListener: vi.fn(),
-  createElement: vi.fn(),
+const start = async (props: Partial<Parameters<typeof Timer>[0]> = {}) => {
+  ({ container, unmount } = await mount(
+    <Timer initialTime={10} soundEnabled alarmSound="Simple" volume={0.4} close={close} {...props} />,
+  ));
 };
 
-// --- Mock child components ---
+const advance = (milliseconds: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+  });
 
-vi.mock("./components/TimerDisplay", () => ({
-  default: (props: any) => null,
-}));
-
-vi.mock("./components/TimerControls", () => ({
-  default: (props: any) => null,
-}));
-
-vi.mock("@/components/ui/card", () => ({
-  Card: ({ children }: any) => children,
-}));
-
-vi.mock("@/lib/utils", () => ({
-  cn: (...args: any[]) => args.filter(Boolean).join(" "),
-}));
+const display = () => container.find(".timer__display").textContent;
+const hasControl = (icon: string) => container.findAll(`button .lucide-${icon}`).length > 0;
+const control = (icon: string) => {
+  const button = container.findAll("button").find((element) => element.findAll(`.lucide-${icon}`).length > 0);
+  if (!button) throw new Error(`No control shows the ${icon} icon`);
+  return button;
+};
 
 describe("Timer", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
-    // Restore default mock implementations after resetAllMocks
-    mockFetch.mockImplementation(() =>
-      Promise.resolve({
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-      }),
+    fakeDocument = installDom();
+    gainNode.gain.value = 0;
+    source.buffer = null;
+    audioContext.createGain.mockReturnValue(gainNode);
+    audioContext.createBufferSource.mockReturnValue(source);
+    audioContext.resume.mockResolvedValue(undefined);
+    audioContext.decodeAudioData.mockResolvedValue(audioBuffer);
+    fetchSound.mockResolvedValue({ arrayBuffer: async () => new ArrayBuffer(8) });
+
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        constructor() {
+          return audioContext;
+        }
+      },
     );
-    mockDecodeAudioData.mockImplementation(() => Promise.resolve({ duration: 1, length: 44100 } as AudioBuffer));
-    mockResume.mockImplementation(() => Promise.resolve());
-    mockCreateBufferSource.mockImplementation(() => ({
-      buffer: null,
-      connect: mockConnect,
-      start: mockStart,
-      stop: mockStop,
-    }));
-    mockCreateGain.mockImplementation(() => ({
-      gain: { value: 0 },
-      connect: vi.fn(),
-    }));
-
-    (globalThis as any).chrome.runtime.getURL = vi.fn((path: string) => `chrome-extension://test-id/${path}`);
-    (globalThis as any).document.fullscreenElement = null;
-    (globalThis as any).document.exitFullscreen = vi.fn(() => Promise.resolve());
-    (globalThis as any).document.addEventListener = vi.fn();
-    (globalThis as any).document.removeEventListener = vi.fn();
+    Object.assign(globalThis, { fetch: fetchSound });
+    Object.assign(chrome, { runtime: { getURL: (path: string) => `chrome-extension://test/${path}` } });
+    changeLanguage("en");
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await unmount();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
-  // ---------------------------------------------------------------------------
-  // Alarm class (defined inside Timer.tsx, tested through Web Audio API mocks)
-  // ---------------------------------------------------------------------------
+  describe("countdown", () => {
+    it("starts by itself with the full duration", async () => {
+      await start();
 
-  describe("Alarm class", () => {
-    it("should construct AudioContext with createGain and createBufferSource", () => {
-      const ctx = new MockAudioContext();
-      expect(ctx.createGain).toBeDefined();
-      expect(ctx.createBufferSource).toBeDefined();
-      expect(ctx.decodeAudioData).toBeDefined();
-      expect(ctx.resume).toBeDefined();
+      expect(display()).toBe("00:10");
+      expect(hasControl("pause")).toBe(true);
     });
 
-    it("should connect gainNode to AudioContext destination on construction", () => {
-      const ctx = new MockAudioContext();
-      const gainNode = ctx.createGain();
-      expect(gainNode.connect).toBeDefined();
-    });
-
-    it("should build the correct URL for Simple alarm sound", () => {
-      const getURL = (globalThis as any).chrome.runtime.getURL;
-      expect(getURL("sounds/Simple.wav")).toBe("chrome-extension://test-id/sounds/Simple.wav");
-    });
-
-    it("should build the correct URL for Piano alarm sound", () => {
-      const getURL = (globalThis as any).chrome.runtime.getURL;
-      expect(getURL("sounds/Piano.wav")).toBe("chrome-extension://test-id/sounds/Piano.wav");
-    });
-
-    it("should build the correct URL for Vibraphone alarm sound", () => {
-      const getURL = (globalThis as any).chrome.runtime.getURL;
-      expect(getURL("sounds/Vibraphone.wav")).toBe("chrome-extension://test-id/sounds/Vibraphone.wav");
-    });
-
-    it("should build the correct URL for SteelDrums alarm sound", () => {
-      const getURL = (globalThis as any).chrome.runtime.getURL;
-      expect(getURL("sounds/SteelDrums.wav")).toBe("chrome-extension://test-id/sounds/SteelDrums.wav");
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Timer countdown logic
-  // ---------------------------------------------------------------------------
-
-  describe("Timer countdown logic", () => {
-    it("should initialize totalSeconds to initialTime via useState", () => {
-      // Source line 82: useState(initialTime)
-      const initialTime = 300;
-      expect(initialTime).toBe(300);
-    });
-
-    it("should use 50ms interval for sub-second precision", () => {
-      // Source line 116: window.setInterval(() => { ... }, 50)
-      const intervalMs = 50;
-      expect(intervalMs).toBe(50);
-    });
-
-    it("should calculate elapsed seconds using Math.floor of millisecond difference", () => {
-      // Source line 120: Math.floor((now - startTimeRef.current!) / 1000)
-      const startTime = 1000000;
-      const now = 1005000;
-      const elapsedSeconds = Math.floor((now - startTime) / 1000);
-      expect(elapsedSeconds).toBe(5);
-    });
-
-    it("should compute remaining time as initialTime minus elapsed", () => {
-      // Source line 121: initialTime - elapsedSeconds
-      const initialTime = 300;
-      const elapsedSeconds = 5;
-      expect(initialTime - elapsedSeconds).toBe(295);
-    });
-
-    it("should floor sub-second differences to avoid fractional display", () => {
-      const startTime = 1000000;
-      const now = 1002500; // 2.5 seconds
-      expect(Math.floor((now - startTime) / 1000)).toBe(2);
-    });
-
-    it("should remain accurate even when setInterval fires late", () => {
-      // Wall-clock based: even if a 50ms tick fires 300ms late, the display is still correct
-      const initialTime = 60;
-      const startTime = 1000000;
-      const now = 1000300; // 0.3 seconds, tick was late
-      expect(Math.floor((now - startTime) / 1000)).toBe(0);
-    });
-
-    it("should handle very large durations (24 hours)", () => {
-      const initialTime = 86400;
-      const startTime = 1000000;
-      const now = startTime + 3600000; // 1 hour later
-      expect(initialTime - Math.floor((now - startTime) / 1000)).toBe(82800);
-    });
-
-    it("should handle 1-second duration (boundary)", () => {
-      const initialTime = 1;
-      const startTime = 1000000;
-      const now = startTime + 1000;
-      expect(initialTime - Math.floor((now - startTime) / 1000)).toBe(0);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Timer completion
-  // ---------------------------------------------------------------------------
-
-  describe("Timer completion", () => {
-    it("should detect completion when remaining time is exactly 0", () => {
-      const initialTime = 10;
-      const elapsedSeconds = 10;
-      const remaining = initialTime - elapsedSeconds;
-      expect(remaining <= 0).toBe(true);
-      expect(remaining).toBe(0);
-    });
-
-    it("should detect completion when elapsed time exceeds initialTime", () => {
-      const initialTime = 5;
-      const elapsedSeconds = 6;
-      const remaining = initialTime - elapsedSeconds;
-      expect(remaining <= 0).toBe(true);
-      expect(remaining).toBe(-1);
-    });
-
-    it("should clamp displayed totalSeconds to 0 rather than going negative", () => {
-      // Source line 124: setTotalSeconds(0)
-      const remaining = -5;
-      const displayed = remaining <= 0 ? 0 : remaining;
-      expect(displayed).toBe(0);
-    });
-
-    it("should set isRunning to false on completion", () => {
-      // Source line 125: setIsRunning(false)
-      const newTotalSeconds = 0;
-      const shouldStop = newTotalSeconds <= 0;
-      expect(shouldStop).toBe(true);
-    });
-
-    it("should call clearInterval when timer completes", () => {
-      // Source lines 129-131
-      const timerId = 42;
-      mockClearInterval(timerId);
-      expect(mockClearInterval).toHaveBeenCalledWith(42);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Pause and resume state transitions
-  // ---------------------------------------------------------------------------
-
-  describe("Pause and resume state transitions", () => {
-    it("should reset startTimeRef to null when starting from initial state", () => {
-      // Source lines 152-154: if (totalSeconds === initialTime) startTimeRef.current = null
-      const totalSeconds = 300;
-      const initialTime = 300;
-      expect(totalSeconds === initialTime).toBe(true);
-    });
-
-    it("should not reset startTimeRef when resuming from paused mid-run", () => {
-      const totalSeconds = 250;
-      const initialTime = 300;
-      expect(totalSeconds === initialTime).toBe(false);
-    });
-
-    it("should adjust startTimeRef by paused duration on resume", () => {
-      // Source lines 111-113:
-      // pausedDuration = Date.now() - lastUpdateTimeRef.current
-      // startTimeRef.current += pausedDuration
-      const startTime = 1000000;
-      const lastUpdateTime = 1005000;
-      const resumeTime = 1010000;
-      const pausedDuration = resumeTime - lastUpdateTime;
-      expect(pausedDuration).toBe(5000);
-
-      const adjustedStartTime = startTime + pausedDuration;
-      expect(adjustedStartTime).toBe(1005000);
-    });
-
-    it("should preserve elapsed running time across pause/resume", () => {
-      // After adjusting startTimeRef, elapsed calculation still reflects total running time
-      const adjustedStartTime = 1005000;
-      const now = 1012000; // 7 seconds after adjusted start = 5 before pause + 2 after resume
-      const elapsed = Math.floor((now - adjustedStartTime) / 1000);
-      expect(elapsed).toBe(7);
-    });
-
-    it("should call clearInterval when pausing", () => {
-      // Source lines 138-140
-      const timerId = 123;
-      mockClearInterval(timerId);
-      expect(mockClearInterval).toHaveBeenCalledWith(123);
-    });
-
-    it("should guard startTimer with isRunning check", () => {
-      // Source line 151: if (!isRunning) { ... }
-      let callCount = 0;
-      const isRunning = true;
-      if (!isRunning) {
-        callCount++;
-      }
-      expect(callCount).toBe(0);
-    });
-
-    it("should handle multiple rapid pause/resume cycles correctly", () => {
-      const initialTime = 300;
-      let startTime = 1000000;
-      let lastUpdateTime = startTime;
-
-      // Phase 1: Run for 5 seconds
-      let now = startTime + 5000;
-      lastUpdateTime = now;
-      let elapsed1 = Math.floor((now - startTime) / 1000);
-      expect(elapsed1).toBe(5);
-
-      // Phase 2: Pause for 3 seconds, then resume
-      const resumeTime = now + 3000;
-      const pausedDuration = resumeTime - lastUpdateTime;
-      startTime += pausedDuration;
-      lastUpdateTime = resumeTime;
-
-      // Phase 3: Run for 2 more seconds after resume
-      now = resumeTime + 2000;
-      lastUpdateTime = now;
-
-      // Total elapsed since adjusted start
-      const totalElapsedFromStart = Math.floor((now - startTime) / 1000);
-      // startTime was adjusted: 1000000 + 3000 = 1003000
-      // now = 1010000, so elapsed = (1010000 - 1003000) / 1000 = 7
-      expect(totalElapsedFromStart).toBe(7);
-
-      const remaining = initialTime - totalElapsedFromStart;
-      expect(remaining).toBe(293);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Reset functionality
-  // ---------------------------------------------------------------------------
-
-  describe("Reset functionality", () => {
-    it("should restore totalSeconds to initialTime", () => {
-      // Source line 165: setTotalSeconds(initialTime)
-      const initialTime = 300;
-      const totalSecondsAfterReset = initialTime;
-      expect(totalSecondsAfterReset).toBe(300);
-    });
-
-    it("should set isRunning to false on reset", () => {
-      // Source line 164: setIsRunning(false)
-      expect(false).toBe(false);
-    });
-
-    it("should null out startTimeRef and lastUpdateTimeRef", () => {
-      // Source lines 166-167
-      let startTimeRef: number | null = 1000000;
-      let lastUpdateTimeRef: number | null = 1005000;
-      startTimeRef = null;
-      lastUpdateTimeRef = null;
-      expect(startTimeRef).toBeNull();
-      expect(lastUpdateTimeRef).toBeNull();
-    });
-
-    it("should call clearInterval on reset if timer is active", () => {
-      // Source lines 168-170
-      const timerId = 456;
-      mockClearInterval(timerId);
-      expect(mockClearInterval).toHaveBeenCalledWith(456);
-    });
-
-    it("should allow timer to start fresh after reset", () => {
-      // After reset: totalSeconds === initialTime, so startTimeRef resets to null
-      const totalSeconds = 300;
-      const initialTime = 300;
-      expect(totalSeconds === initialTime).toBe(true);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Alarm triggering on completion
-  // ---------------------------------------------------------------------------
-
-  describe("Alarm triggering on completion", () => {
-    it("should play alarm when sound is enabled and alarm exists", () => {
-      // Source lines 126-128
-      const soundEnabled = true;
-      const alarmExists = true;
-      expect(soundEnabled && alarmExists).toBe(true);
-    });
-
-    it("should not play alarm when sound is disabled", () => {
-      const soundEnabled = false;
-      const alarmExists = true;
-      expect(soundEnabled && alarmExists).toBe(false);
-    });
-
-    it("should not play alarm when alarmRef is null", () => {
-      const soundEnabled = true;
-      const alarmExists = false;
-      expect(soundEnabled && alarmExists).toBe(false);
-    });
-
-    it("should set gain value to the configured volume", () => {
-      const gainNode = { gain: { value: 0 } };
-      gainNode.gain.value = 0.5;
-      expect(gainNode.gain.value).toBe(0.5);
-    });
-
-    it("should set gain value to minimum volume (0.1)", () => {
-      const gainNode = { gain: { value: 0 } };
-      gainNode.gain.value = 0.1;
-      expect(gainNode.gain.value).toBeCloseTo(0.1);
-    });
-
-    it("should set gain value to maximum volume (1.0)", () => {
-      const gainNode = { gain: { value: 0 } };
-      gainNode.gain.value = 1.0;
-      expect(gainNode.gain.value).toBe(1.0);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Sound toggle
-  // ---------------------------------------------------------------------------
-
-  describe("Sound toggle", () => {
-    it("should toggle from enabled to disabled", () => {
-      // Source line 219: setSoundEnabled((prev) => !prev)
-      expect(!true).toBe(false);
-    });
-
-    it("should toggle from disabled to enabled", () => {
-      expect(!false).toBe(true);
-    });
-
-    it("should be idempotent across multiple toggles", () => {
-      let state = true;
-      state = !state;
-      expect(state).toBe(false);
-      state = !state;
-      expect(state).toBe(true);
-      state = !state;
-      expect(state).toBe(false);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Close callback
-  // ---------------------------------------------------------------------------
-
-  describe("Close callback", () => {
-    it("should invoke the close prop callback", () => {
-      // Source line 178: close()
-      const closeMock = vi.fn();
-      closeMock();
-      expect(closeMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("should call clearInterval before stopping alarm", () => {
-      // Source line 174: window.clearInterval(timerRef.current!)
-      mockClearInterval(789);
-      expect(mockClearInterval).toHaveBeenCalledWith(789);
-    });
-
-    it("should stop alarm if alarmRef exists", () => {
-      // Source lines 175-177
-      const stopFn = vi.fn();
-      const alarm = { stop: stopFn };
-      alarm.stop();
-      expect(stopFn).toHaveBeenCalledTimes(1);
-    });
-
-    it("should execute cleanup in the correct order: clearInterval, alarm.stop, close", () => {
-      const order: string[] = [];
-      const mockCI = vi.fn(() => order.push("clearInterval"));
-      const stopFn = vi.fn(() => order.push("alarmStop"));
-      const closeFn = vi.fn(() => order.push("close"));
-
-      mockCI(1);
-      stopFn();
-      closeFn();
-
-      expect(order).toEqual(["clearInterval", "alarmStop", "close"]);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Fullscreen toggle
-  // ---------------------------------------------------------------------------
-
-  describe("Fullscreen toggle", () => {
-    it("should request fullscreen when not currently in fullscreen", () => {
-      // Source lines 182-184
-      (globalThis as any).document.fullscreenElement = null;
-      expect(!!document.fullscreenElement).toBe(false);
-    });
-
-    it("should exit fullscreen when already in fullscreen", () => {
-      // Source lines 185-187
-      (globalThis as any).document.fullscreenElement = {};
-      expect(!!document.fullscreenElement).toBe(true);
-    });
-
-    it("should register a fullscreenchange event listener on mount", () => {
-      // Source line 196
-      const addSpy = vi.fn();
-      (globalThis as any).document.addEventListener = addSpy;
-      document.addEventListener("fullscreenchange", () => {});
-      expect(addSpy).toHaveBeenCalledWith("fullscreenchange", expect.any(Function));
-    });
-
-    it("should remove the fullscreenchange event listener on unmount", () => {
-      // Source line 198
-      const removeSpy = vi.fn();
-      (globalThis as any).document.removeEventListener = removeSpy;
-      const handler = () => {};
-      document.removeEventListener("fullscreenchange", handler);
-      expect(removeSpy).toHaveBeenCalledWith("fullscreenchange", handler);
-    });
-
-    it("should sync isFullscreen state with document.fullscreenElement", () => {
-      // Source line 193: setIsFullscreen(!!document.fullscreenElement)
-      (globalThis as any).document.fullscreenElement = {};
-      expect(!!document.fullscreenElement).toBe(true);
-
-      (globalThis as any).document.fullscreenElement = null;
-      expect(!!document.fullscreenElement).toBe(false);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Props validation
-  // ---------------------------------------------------------------------------
-
-  describe("Props validation", () => {
-    it("should accept initialTime as a number", () => {
-      const props = {
-        initialTime: 300,
-        soundEnabled: true,
-        alarmSound: "Simple" as const,
-        volume: 0.5,
-        close: vi.fn(),
-      };
-      expect(typeof props.initialTime).toBe("number");
-    });
-
-    it("should accept soundEnabled as a boolean", () => {
-      const props = {
-        initialTime: 300,
-        soundEnabled: false,
-        alarmSound: "Simple" as const,
-        volume: 0.5,
-        close: vi.fn(),
-      };
-      expect(typeof props.soundEnabled).toBe("boolean");
-    });
-
-    it("should accept volume as a number between 0 and 1", () => {
-      const props = {
-        initialTime: 300,
-        soundEnabled: true,
-        alarmSound: "Simple" as const,
-        volume: 0.5,
-        close: vi.fn(),
-      };
-      expect(props.volume).toBeGreaterThanOrEqual(0);
-      expect(props.volume).toBeLessThanOrEqual(1);
-    });
-
-    it("should accept alarmSound as a valid AlarmSound value", () => {
-      const validSounds = ["Simple", "Piano", "Vibraphone", "SteelDrums"];
-      for (const sound of validSounds) {
-        expect(validSounds).toContain(sound);
+    it("wakes up once per second", async () => {
+      await start();
+
+      for (const expected of ["00:09", "00:08", "00:07"]) {
+        await act(async () => {
+          await vi.advanceTimersToNextTimerAsync();
+        });
+        expect(display()).toBe(expected);
       }
     });
 
-    it("should accept close as a callback function", () => {
-      const props = {
-        initialTime: 300,
-        soundEnabled: true,
-        alarmSound: "Simple" as const,
-        volume: 0.5,
-        close: vi.fn(),
-      };
-      expect(typeof props.close).toBe("function");
-    });
-  });
+    it("keeps the part of a second that passed before each pause", async () => {
+      await start();
 
-  // ---------------------------------------------------------------------------
-  // Edge cases
-  // ---------------------------------------------------------------------------
-
-  describe("Edge cases", () => {
-    it("should handle exact boundary when remaining equals 0", () => {
-      const initialTime = 60;
-      const elapsed = 60;
-      const remaining = initialTime - elapsed;
-      expect(remaining).toBe(0);
-      expect(remaining <= 0).toBe(true);
-    });
-
-    it("should handle overshoot when timer fires after completion", () => {
-      const initialTime = 10;
-      const elapsed = 15;
-      const remaining = initialTime - elapsed;
-      expect(remaining).toBe(-5);
-      expect(remaining <= 0).toBe(true);
-    });
-
-    it("should handle very short timer of 1 second", () => {
-      const initialTime = 1;
-      const startTime = 1000000;
-      const now = startTime + 1050;
-      const elapsed = Math.floor((now - startTime) / 1000);
-      expect(initialTime - elapsed).toBe(0);
-    });
-
-    it("should handle very large timer of 24 hours", () => {
-      const initialTime = 86400;
-      const startTime = 1000000;
-      const now = startTime + 43200000; // 12 hours
-      expect(initialTime - Math.floor((now - startTime) / 1000)).toBe(43200);
-    });
-
-    it("should handle fetch failure during sound loading without crashing", async () => {
-      mockFetch.mockRejectedValueOnce(new Error("Network error"));
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      await expect(mockFetch("sounds/Simple.wav")).rejects.toThrow("Network error");
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle decodeAudioData failure without crashing", async () => {
-      mockDecodeAudioData.mockRejectedValueOnce(new Error("Decode error"));
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      await expect(mockDecodeAudioData(new ArrayBuffer(8))).rejects.toThrow("Decode error");
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle AudioContext.resume failure without crashing", async () => {
-      mockResume.mockRejectedValueOnce(new Error("Resume error"));
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      await expect(mockResume()).rejects.toThrow("Resume error");
-
-      consoleSpy.mockRestore();
-    });
-
-    it("should handle sub-second elapsed time (flooring to 0)", () => {
-      const startTime = 1000000;
-      const now = startTime + 999; // 999ms
-      expect(Math.floor((now - startTime) / 1000)).toBe(0);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Cleanup on unmount
-  // ---------------------------------------------------------------------------
-
-  describe("Cleanup on unmount", () => {
-    it("should call clearInterval during cleanup when timer is active", () => {
-      // Source lines 97-99 and 143-146
-      const timerId = 999;
-      mockClearInterval(timerId);
-      expect(mockClearInterval).toHaveBeenCalledWith(999);
-    });
-
-    it("should stop alarm during cleanup", () => {
-      // Source lines 100-102
-      const stopMock = vi.fn();
-      stopMock();
-      expect(stopMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("should skip clearInterval when timerRef is null", () => {
-      // Source line 97: if (timerRef.current) guard
-      const timerRef = null;
-      const spy = vi.fn();
-      if (timerRef) {
-        spy(timerRef);
+      for (let i = 0; i < 4; i++) {
+        await advance(490);
+        await control("pause").click();
+        await advance(5000);
+        await control("play").click();
       }
-      expect(spy).not.toHaveBeenCalled();
+      expect(display()).toBe("00:09");
+
+      await advance(39);
+      expect(display()).toBe("00:09");
+      await advance(1);
+      expect(display()).toBe("00:08");
     });
 
-    it("should skip alarm.stop when alarmRef is null", () => {
-      // Source line 100: if (alarmRef.current) guard
-      const alarmRef = null;
-      const stopMock = vi.fn();
-      if (alarmRef) {
-        stopMock();
+    it("changes only when a whole second has passed", async () => {
+      await start();
+
+      await advance(950);
+      expect(display()).toBe("00:10");
+
+      await advance(50);
+      expect(display()).toBe("00:09");
+    });
+
+    it.each([
+      [59, "00:59"],
+      [60, "01:00"],
+      [3599, "59:59"],
+      [3600, "01:00:00"],
+      [86400, "24:00:00"],
+    ])("shows %i seconds as %s", async (initialTime, expected) => {
+      await start({ initialTime });
+
+      expect(display()).toBe(expected);
+    });
+
+    it("drops the hours when it falls below one hour", async () => {
+      await start({ initialTime: 3600 });
+
+      await advance(1000);
+
+      expect(display()).toBe("59:59");
+    });
+
+    it("catches up when the browser has delayed the update", async () => {
+      await start();
+
+      vi.setSystemTime(Date.now() + 6300);
+      await advance(1000);
+      expect(display()).toBe("00:03");
+
+      await advance(699);
+      expect(display()).toBe("00:03");
+      await advance(1);
+      expect(display()).toBe("00:02");
+    });
+  });
+
+  describe("pause and resume", () => {
+    it("stops while paused", async () => {
+      await start();
+      await advance(3000);
+
+      await control("pause").click();
+      await advance(60_000);
+
+      expect(display()).toBe("00:07");
+      expect(hasControl("play")).toBe(true);
+    });
+
+    it("does not count the paused time after resuming", async () => {
+      await start();
+      await advance(3000);
+      await control("pause").click();
+      await advance(60_000);
+
+      await control("play").click();
+      expect(display()).toBe("00:07");
+
+      await advance(1000);
+      expect(display()).toBe("00:06");
+    });
+
+    it("keeps the fraction of a second that had passed before pausing", async () => {
+      await start();
+      await advance(1500);
+      await control("pause").click();
+      await advance(5000);
+      await control("play").click();
+
+      await advance(450);
+      expect(display()).toBe("00:09");
+
+      await advance(50);
+      expect(display()).toBe("00:08");
+    });
+
+    it("stays accurate over repeated pauses", async () => {
+      await start();
+
+      for (let i = 0; i < 5; i++) {
+        await advance(1000);
+        await control("pause").click();
+        await advance(3000);
+        await control("play").click();
       }
-      expect(stopMock).not.toHaveBeenCalled();
+
+      expect(display()).toBe("00:05");
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // Alarm stop behavior
-  // ---------------------------------------------------------------------------
+  describe("reset", () => {
+    it("restores the duration and stops while running", async () => {
+      await start();
+      await advance(4000);
 
-  describe("Alarm stop behavior", () => {
-    it("should call stop on AudioBufferSourceNode", () => {
-      // Source line 60: this.currentSource.stop()
-      const source = { stop: vi.fn() };
-      source.stop();
-      expect(source.stop).toHaveBeenCalled();
+      await control("rotate-cw").click();
+      expect(display()).toBe("00:10");
+      expect(hasControl("play")).toBe(true);
+
+      await advance(5000);
+      expect(display()).toBe("00:10");
     });
 
-    it("should null out currentSource after stopping", () => {
-      // Source line 65: this.currentSource = null
-      let currentSource: any = { stop: vi.fn() };
-      currentSource.stop();
-      currentSource = null;
-      expect(currentSource).toBeNull();
+    it("restores the duration while paused", async () => {
+      await start();
+      await advance(4000);
+      await control("pause").click();
+
+      await control("rotate-cw").click();
+
+      expect(display()).toBe("00:10");
     });
 
-    it("should be a no-op when currentSource is already null", () => {
-      // Source line 58: if (this.currentSource) guard
-      const currentSource = null;
-      expect(currentSource === null).toBe(true);
+    it("counts from the full duration when started again", async () => {
+      await start();
+      await advance(4000);
+      await control("rotate-cw").click();
+      await advance(20_000);
+
+      await control("play").click();
+      await advance(1000);
+
+      expect(display()).toBe("00:09");
     });
 
-    it("should catch errors thrown by AudioBufferSourceNode.stop()", () => {
-      // Source lines 59-63: try/catch around stop()
-      const source = {
-        stop: vi.fn(() => {
-          throw new Error("InvalidStateError");
-        }),
-      };
+    it("forgets the time that passed before a pause", async () => {
+      await start();
+      await advance(3500);
+      await control("pause").click();
+      await control("rotate-cw").click();
+      await control("play").click();
 
-      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-      expect(() => source.stop()).toThrow("InvalidStateError");
-      consoleSpy.mockRestore();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Alarm play behavior
-  // ---------------------------------------------------------------------------
-
-  describe("Alarm play behavior", () => {
-    it("should load sound on demand if audioBuffer is null", () => {
-      // Source lines 37-39
-      const audioBuffer = null;
-      expect(!audioBuffer).toBe(true);
+      await advance(999);
+      expect(display()).toBe("00:10");
+      await advance(1);
+      expect(display()).toBe("00:09");
     });
 
-    it("should call AudioContext.resume before playback", async () => {
-      // Source line 41
-      const ctx = new MockAudioContext();
-      await ctx.resume();
-      expect(mockResume).toHaveBeenCalled();
-    });
+    it("can run again after the time is up", async () => {
+      await start({ initialTime: 2 });
+      await advance(2000);
 
-    it("should stop any existing sound before starting a new one", () => {
-      // Source line 44: this.stop()
-      const stopMock = vi.fn();
-      stopMock();
-      expect(stopMock).toHaveBeenCalledTimes(1);
-    });
+      await control("rotate-cw").click();
+      expect(display()).toBe("00:02");
 
-    it("should create a new AudioBufferSourceNode for each play", () => {
-      const ctx = new MockAudioContext();
-      const source = ctx.createBufferSource();
-      expect(source).toBeDefined();
-      expect(source.connect).toBeDefined();
-      expect(mockCreateBufferSource).toHaveBeenCalled();
-    });
+      await control("play").click();
+      await advance(2000);
 
-    it("should connect source to gain node and call start", () => {
-      const ctx = new MockAudioContext();
-      const source = ctx.createBufferSource();
-      source.connect(mockGainNode);
-      expect(mockConnect).toHaveBeenCalled();
+      expect(display()).toBe("Time's up!");
+      expect(source.start).toHaveBeenCalledTimes(2);
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // Initial effect behavior (mount)
-  // ---------------------------------------------------------------------------
+  describe("completion", () => {
+    it("shows the message exactly when the time is up", async () => {
+      await start({ initialTime: 1 });
 
-  describe("Initial effect behavior", () => {
-    it("should auto-start the timer on mount", () => {
-      // Source line 95: setIsRunning(true)
-      const autoStart = true;
-      expect(autoStart).toBe(true);
+      await advance(950);
+      expect(display()).toBe("00:01");
+
+      await advance(50);
+      expect(display()).toBe("Time's up!");
+      expect(hasControl("play")).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("should create a new Alarm instance on mount with alarmSound and volume", () => {
-      // Source line 94: alarmRef.current = new Alarm(alarmSound, volume)
-      const alarmSound = "Simple";
-      const volume = 0.5;
-      expect(typeof alarmSound).toBe("string");
-      expect(typeof volume).toBe("number");
+    it("shows the message when the update comes long after the end", async () => {
+      await start();
+
+      vi.setSystemTime(Date.now() + 3_600_000);
+      await advance(1000);
+
+      expect(display()).toBe("Time's up!");
     });
 
-    it("should depend on alarmSound and volume for effect re-execution", () => {
-      // Source line 104: dependency array [alarmSound, volume]
-      const deps = ["alarmSound", "volume"];
-      expect(deps).toContain("alarmSound");
-      expect(deps).toContain("volume");
+    it("starts over from the full duration when played again", async () => {
+      await start({ initialTime: 2 });
+      await advance(5000);
+
+      await control("play").click();
+      expect(display()).toBe("00:02");
+      expect(source.stop).toHaveBeenCalledTimes(1);
+
+      await advance(1950);
+      expect(display()).toBe("00:01");
+      expect(hasControl("pause")).toBe(true);
+      expect(source.start).toHaveBeenCalledTimes(1);
+
+      await advance(50);
+      expect(display()).toBe("Time's up!");
+      expect(source.start).toHaveBeenCalledTimes(2);
     });
 
-    it("should depend on isRunning, soundEnabled, and initialTime for countdown effect", () => {
-      // Source line 148: dependency array [isRunning, soundEnabled, initialTime]
-      const deps = ["isRunning", "soundEnabled", "initialTime"];
-      expect(deps).toHaveLength(3);
-      expect(deps).toContain("isRunning");
-      expect(deps).toContain("soundEnabled");
-      expect(deps).toContain("initialTime");
+    it("starts over from the full duration although it was paused before", async () => {
+      await start({ initialTime: 3 });
+      await advance(1500);
+      await control("pause").click();
+      await control("play").click();
+      await advance(1500);
+      expect(display()).toBe("Time's up!");
+
+      await control("play").click();
+
+      await advance(999);
+      expect(display()).toBe("00:03");
+      await advance(1);
+      expect(display()).toBe("00:02");
+    });
+
+    it("shows the message in the selected language", async () => {
+      changeLanguage("ja");
+      await start({ initialTime: 1 });
+
+      await advance(1000);
+
+      expect(display()).toBe("時間です！");
+    });
+  });
+
+  describe("alarm", () => {
+    it.each(["Simple", "Piano", "Vibraphone", "SteelDrums"] as const)("loads the %s sound", async (alarmSound) => {
+      await start({ alarmSound });
+
+      expect(fetchSound).toHaveBeenCalledExactlyOnceWith(`chrome-extension://test/sounds/${alarmSound}.wav`);
+    });
+
+    it("plays once at the configured volume when the time is up", async () => {
+      await start({ initialTime: 1 });
+      expect(source.start).not.toHaveBeenCalled();
+
+      await advance(5000);
+
+      expect(source.start).toHaveBeenCalledTimes(1);
+      expect(source.buffer).toBe(audioBuffer);
+      expect(source.connect).toHaveBeenCalledWith(gainNode);
+      expect(gainNode.connect).toHaveBeenCalledWith(audioContext.destination);
+      expect(gainNode.gain.value).toBe(0.4);
+    });
+
+    it("stays silent when the sound is off from the start", async () => {
+      await start({ initialTime: 1, soundEnabled: false });
+      expect(hasControl("volume-x")).toBe(true);
+
+      await advance(1000);
+
+      expect(display()).toBe("Time's up!");
+      expect(source.start).not.toHaveBeenCalled();
+    });
+
+    it("stays silent when muted while running", async () => {
+      await start({ initialTime: 2 });
+      await advance(1000);
+
+      await control("volume-2").click();
+      expect(hasControl("volume-x")).toBe(true);
+      await advance(1000);
+
+      expect(display()).toBe("Time's up!");
+      expect(source.start).not.toHaveBeenCalled();
+    });
+
+    it.each(["volume-2", "rotate-cw"])("stops ringing when %s is clicked", async (icon) => {
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(source.stop).not.toHaveBeenCalled();
+
+      await control(icon).click();
+
+      expect(source.stop).toHaveBeenCalledTimes(1);
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(["volume-2", "rotate-cw", "x", "play"])("stays silent when %s is clicked before loading", async (icon) => {
+      let finishLoading = (_: unknown) => {};
+      audioContext.decodeAudioData.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(display()).toBe("Time's up!");
+
+      await control(icon).click();
+      finishLoading(audioBuffer);
+      await advance(0);
+
+      expect(source.start).not.toHaveBeenCalled();
+    });
+
+    it("rings once the sound is ready although the time is already up", async () => {
+      let finishLoading = (_: unknown) => {};
+      audioContext.decodeAudioData.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+      await start({ initialTime: 1 });
+      await advance(1000);
+      expect(source.start).not.toHaveBeenCalled();
+
+      finishLoading(audioBuffer);
+      await advance(0);
+
+      expect(fetchSound).toHaveBeenCalledTimes(1);
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
+    it("plays when unmuted while running", async () => {
+      await start({ initialTime: 2, soundEnabled: false });
+      await advance(1000);
+
+      await control("volume-x").click();
+      await advance(1000);
+
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
+    it("loads the sound again when the first attempt failed", async () => {
+      fetchSound.mockRejectedValueOnce(new Error("offline"));
+      await start({ initialTime: 1 });
+
+      await advance(1000);
+
+      expect(fetchSound).toHaveBeenCalledTimes(2);
+      expect(source.start).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["the sound cannot be loaded", () => fetchSound.mockRejectedValue(new Error("offline"))],
+      ["the sound cannot be decoded", () => audioContext.decodeAudioData.mockRejectedValue(new Error("broken"))],
+      ["the browser refuses to play", () => audioContext.resume.mockRejectedValue(new Error("blocked"))],
+    ])("still finishes when %s", async (_, breakAudio) => {
+      breakAudio();
+      await start({ initialTime: 1 });
+
+      await advance(1000);
+
+      expect(display()).toBe("Time's up!");
+      expect(source.start).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
+    });
+  });
+
+  describe("close", () => {
+    it("calls close and stops the interval", async () => {
+      await start();
+
+      await control("x").click();
+
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(source.stop).not.toHaveBeenCalled();
+    });
+
+    it("stops the alarm that is playing", async () => {
+      await start({ initialTime: 1 });
+      await advance(1000);
+
+      await control("x").click();
+
+      expect(source.stop).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it("still closes when the alarm cannot be stopped", async () => {
+      source.stop.mockImplementation(() => {
+        throw new Error("already stopped");
+      });
+      await start({ initialTime: 1 });
+      await advance(1000);
+
+      await control("x").click();
+
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("unmount", () => {
+    it("stops the interval of a running timer", async () => {
+      await start();
+      expect(vi.getTimerCount()).toBe(1);
+
+      await unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("closes the audio context", async () => {
+      await start();
+      expect(audioContext.close).not.toHaveBeenCalled();
+
+      await unmount();
+
+      expect(audioContext.close).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops the alarm and the fullscreen listener", async () => {
+      await start({ initialTime: 1 });
+      expect(fakeDocument.listenerCount("fullscreenchange")).toBe(1);
+      await advance(1000);
+
+      await unmount();
+
+      expect(source.stop).toHaveBeenCalledTimes(1);
+      expect(fakeDocument.listenerCount("fullscreenchange")).toBe(0);
+    });
+  });
+
+  describe("fullscreen", () => {
+    beforeEach(async () => {
+      await start();
+      const card = container.find(".timer");
+      card.requestFullscreen = vi.fn(async () => {
+        fakeDocument.fullscreenElement = card;
+      });
+      fakeDocument.exitFullscreen = vi.fn(async () => {
+        fakeDocument.fullscreenElement = null;
+      });
+    });
+
+    it("enters and leaves with the button", async () => {
+      await control("maximize").click();
+      expect(container.findAll(".timer--fullscreen")).toHaveLength(1);
+
+      await control("minimize").click();
+      expect(fakeDocument.exitFullscreen).toHaveBeenCalledTimes(1);
+      expect(container.findAll(".timer--fullscreen")).toHaveLength(0);
+      expect(hasControl("maximize")).toBe(true);
+    });
+
+    it("follows the browser when fullscreen ends with the Escape key", async () => {
+      await control("maximize").click();
+
+      fakeDocument.fullscreenElement = null;
+      await act(async () => fakeDocument.dispatch("fullscreenchange"));
+
+      expect(container.findAll(".timer--fullscreen")).toHaveLength(0);
+    });
+
+    it("keeps counting while switching", async () => {
+      await advance(1000);
+      await control("maximize").click();
+      await advance(1000);
+
+      expect(display()).toBe("00:08");
     });
   });
 });

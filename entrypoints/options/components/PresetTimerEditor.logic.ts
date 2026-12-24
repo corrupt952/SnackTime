@@ -1,12 +1,11 @@
 import type { PresetTimer } from "@/domain/settings/models/settings";
-import type { LucideIcon } from "lucide-react";
-import { Timer, BookOpen, Coffee, Brain, Briefcase } from "lucide-react";
+import { Timer, BookOpen, Coffee, Brain, Briefcase, type Icon } from "@/components/icons";
 
 export type TemplateId = "breaks" | "pomodoro" | "study" | "meditation" | "meetings";
 
 export interface QuickTemplate {
   id: TemplateId;
-  icon: LucideIcon;
+  icon: Icon;
   presets: PresetTimer[];
 }
 
@@ -40,10 +39,6 @@ export const quickTemplateData: QuickTemplate[] = [
   },
 ];
 
-/**
- * Determine which template ID matches the given presets.
- * Returns "custom" if no template matches.
- */
 export function getSelectedTemplateId(presets: PresetTimer[]): TemplateId | "custom" {
   for (const template of quickTemplateData) {
     if (template.presets.length !== presets.length) continue;
@@ -57,20 +52,12 @@ export function getSelectedTemplateId(presets: PresetTimer[]): TemplateId | "cus
   return "custom";
 }
 
-/**
- * Validate and parse a minutes input value.
- * Returns the parsed minutes value, or null if the input is invalid.
- */
 export function validateMinutesInput(value: string): number | null {
   const minutes = parseInt(value, 10);
   if (isNaN(minutes) || minutes < 0 || minutes > 999) return null;
   return minutes || 1;
 }
 
-/**
- * Create updated presets array with a new minutes value at the given index.
- * Returns null if the input is invalid.
- */
 export function updatePresetAtIndex(presets: PresetTimer[], index: number, value: string): PresetTimer[] | null {
   const minutes = validateMinutesInput(value);
   if (minutes === null) return null;
